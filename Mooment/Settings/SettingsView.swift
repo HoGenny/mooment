@@ -1,0 +1,73 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(Store.self) private var store
+    @Environment(CameraModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var message: String?
+
+    var body: some View {
+        @Bindable var settings = settings
+        NavigationStack {
+            Form {
+                Section {
+                    if store.isAdFree {
+                        Label("광고 없이 무제한으로 쓰고 있어요", systemImage: "checkmark.seal.fill")
+                    } else {
+                        LabeledContent("오늘 남은 촬영", value: "\(model.quota.remaining)장")
+                        Button { Task { await buy() } } label: {
+                            LabeledContent("광고 제거", value: store.product?.displayPrice ?? "")
+                        }
+                        Button("구입 복원") { Task { await restore() } }
+                    }
+                } footer: {
+                    if let message { Text(message) }
+                }
+                .disabled(store.isWorking)
+
+                Section {
+                    Picker("사진 포맷", selection: $settings.format) {
+                        Text("고효율성 (HEIF)").tag(PhotoFormat.heif)
+                        Text("높은 호환성 (JPEG)").tag(PhotoFormat.jpeg)
+                    }
+                    Toggle("전면 카메라 좌우 반전", isOn: $settings.mirrorsFrontCamera)
+                    Toggle("격자", isOn: $settings.showsGrid)
+                    Toggle("촬영할 때 진동", isOn: $settings.usesHaptics)
+                } header: {
+                    Text("촬영")
+                } footer: {
+                    Text("좌우 반전을 켜면 셀카가 화면에 보이는 그대로 저장돼요. JPEG를 고르면 비디오도 호환성이 높은 H.264로 저장돼요.")
+                }
+
+                Section("비디오") {
+                    Picker("화질", selection: $settings.videoQuality) {
+                        ForEach(model.lens?.videoQualities ?? VideoQuality.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                }
+
+                Section {
+                    LabeledContent("버전", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                } footer: {
+                    Text("다른 사람을 동의 없이 촬영하거나 녹음하면 처벌받을 수 있어요.")
+                }
+            }
+            .navigationTitle("설정")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { dismiss() } } }
+            .task { await store.loadProduct() }
+        }
+    }
+
+    private func buy() async {
+        message = switch await store.purchase() {
+        case .purchased, .cancelled: nil
+        case .pending: "결제 승인을 기다리고 있어요."
+        case .failed: "결제하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요."
+        }
+    }
+
+    private func restore() async {
+        message = await store.restore() ? nil : "복원할 구입 내역이 없어요."
+    }
+}

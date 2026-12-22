@@ -1,0 +1,191 @@
+#if targetEnvironment(simulator)
+import AVFoundation
+import Synchronization
+import UIKit
+
+/// 시뮬레이터에는 카메라가 없어서, 그려 둔 풍경을 카메라처럼 쓴다. 실제 기기 빌드에는 들어가지 않는다.
+final class SimulatedCameraEngine: CameraEngine, @unchecked Sendable {
+    let events: AsyncStream<CameraEvent>
+    private let sink: AsyncStream<CameraEvent>.Continuation
+    private let scene: UIImage
+    private let sceneHistogram: [Float]
+
+    @MainActor init() {
+        (events, sink) = AsyncStream.makeStream()
+        scene = Self.drawScene()
+        sceneHistogram = Self.histogram(of: scene)
+    }
+
+    @MainActor var preview: PreviewSource { .image(scene) }
+
+    private let wantsRecordingToStop = Mutex(false)
+    private let state = Mutex((controls: ManualControls(), zoom: CGFloat(1), isMacro: false))
+    private let lenses = [
+        LensStep(kind: .ultraWide, zoom: 0.5), LensStep(kind: .wide, zoom: 1), LensStep(kind: .telephoto, zoom: 4),
+    ]
+
+    func start(_ configuration: CameraConfiguration) async throws -> LensInfo {
+        let isBack = configuration.position == .back
+        return LensInfo(
+            position: configuration.position,
+            mode: configuration.mode,
+            zoomStops: isBack ? [0.5, 1, 2, 4, 8] : [],
+            zoomRange: isBack ? 0.5...20 : 1...5,
+            hasTorch: isBack,
+            exposureRange: -2...2,
+            lenses: isBack ? lenses : [],
+            supportsManualFocus: isBack,
+            supportsWhiteBalance: true,
+            shutterStops: ManualControls.shutterStops.filter { configuration.mode == .photo || $0 < 0.04 },
+            apertureStops: isBack ? [1.5, 1.8, 2, 2.4, 2.8, 3.4, 4] : [],
+            photoMegapixels: 12,
+            videoQualities: VideoQuality.allCases,
+            activeQuality: configuration.mode == .video ? configuration.quality : nil
+        )
+    }
+
+    func stop() { stopRecording() }
+    func stopRecording() { wantsRecordingToStop.withLock { $0 = true } }
+
+    func record(_ options: RecordingOptions) async throws -> RecordedClip {
+        wantsRecordingToStop.withLock { $0 = false }
+        sink.yield(.recordingStarted)
+        let start = Date.now
+        let limit = options.maxDuration ?? .infinity
+        while !wantsRecordingToStop.withLock({ $0 }), Date.now.timeIntervalSince(start) < limit {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let length = Date.now.timeIntervalSince(start)
+        try await writeMovie(to: options.url, length: max(length, 0.2))
+        return RecordedClip(url: options.url, reachedLimit: length >= limit)
+    }
+
+    /// 멈춘 풍경으로 된 영상을 녹화한 시간만큼 만든다.
+    private func writeMovie(to url: URL, length: TimeInterval) async throws {
+        let width = 720, height = 1280
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
+        ])
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
+        writer.add(input)
+
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, nil, &buffer)
+        guard let buffer, let image = scene.cgImage, writer.startWriting() else { throw CameraError.recordingFailed }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        CGContext(
+            data: CVPixelBufferGetBaseAddress(buffer), width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        )?.draw(image, in: CGRect(x: -120, y: 0, width: 960, height: 1280))
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+
+        writer.startSession(atSourceTime: .zero)
+        for time in [0, length - 0.1] {
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            adaptor.append(buffer, withPresentationTime: CMTime(seconds: time, preferredTimescale: 600))
+        }
+        input.markAsFinished()
+        writer.endSession(atSourceTime: CMTime(seconds: length, preferredTimescale: 600))
+        await writer.finishWriting()
+        guard writer.status == .completed else { throw CameraError.recordingFailed }
+    }
+
+    func grabFrame(_ options: FrameOptions) async throws -> StillFrame {
+        try await Task.sleep(for: .milliseconds(33))
+        guard let source = scene.cgImage,
+              let image = source.cropping(to: FrameGeometry.cropRect(
+                  width: source.width, height: source.height, aspect: options.aspect
+              ))
+        else { throw CameraError.encodingFailed }
+        return StillFrame(image: image, orientation: options.mirrored ? .upMirrored : .up, metadata: [:])
+    }
+
+    func setZoom(_ factor: CGFloat, animated: Bool) { state.withLock { $0.zoom = factor } }
+    func setMacro(_ enabled: Bool) {
+        state.withLock { $0.isMacro = enabled }
+        sink.yield(.macro(enabled ? .on : .off))
+    }
+    /// 화면 아래쪽을 누르면 가까운 물체로 치고 매크로 버튼을 보여 준다.
+    func focus(at point: CGPoint, locked: Bool) {
+        state.withLock { $0.isMacro = point.y > 0.6 }
+        sink.yield(.macro(point.y > 0.6 ? .on : .unavailable))
+    }
+    func setControls(_ controls: ManualControls) { state.withLock { $0.controls = controls } }
+
+    func readings() async -> CameraReadings? {
+        let (controls, zoom, isMacro) = state.withLock { $0 }
+        return CameraReadings(
+            lens: isMacro && zoom >= 1 ? .ultraWide : LensStep.lens(for: zoom, in: lenses, keeping: nil),
+            lensPosition: controls.lensPosition ?? 0.79,
+            shutter: controls.shutter ?? 1 / 125,
+            aperture: controls.aperture ?? 1.8
+        )
+    }
+
+    /// 풍경의 밝기 분포를 노출 보정만큼 옆으로 민다.
+    func histogram() async -> [Float]? {
+        try? await Task.sleep(for: .milliseconds(33))
+        let shift = Int(state.withLock { $0.controls.exposureBias } * 8)
+        return sceneHistogram.indices.map { index in
+            let source = index - shift
+            return sceneHistogram.indices.contains(source) ? sceneHistogram[source] : 0
+        }
+    }
+    func setExposureBias(_ bias: Float) {}
+    func setTorch(_ on: Bool) async {}
+    func isSceneDark() async -> Bool { false }
+
+    private static func histogram(of image: UIImage) -> [Float] {
+        let width = 378, height = 504
+        guard let image = image.cgImage, let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ) else { return [] }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let data = context.data else { return [] }
+        return Histogram.luma(
+            UnsafeRawBufferPointer(start: data, count: width * height),
+            width: width, height: height, bytesPerRow: width, step: 1
+        )
+    }
+
+    @MainActor private static func drawScene() -> UIImage {
+        let size = CGSize(width: 1512, height: 2016)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let cg = context.cgContext
+            func gradient(_ colors: [UIColor], in rect: CGRect) {
+                let gradient = CGGradient(colorsSpace: nil, colors: colors.map(\.cgColor) as CFArray, locations: nil)!
+                cg.saveGState()
+                cg.clip(to: rect)
+                cg.drawLinearGradient(gradient, start: rect.origin, end: CGPoint(x: rect.minX, y: rect.maxY), options: [])
+                cg.restoreGState()
+            }
+            gradient([UIColor(red: 0.18, green: 0.30, blue: 0.52, alpha: 1), UIColor(red: 0.98, green: 0.72, blue: 0.52, alpha: 1)],
+                     in: CGRect(x: 0, y: 0, width: size.width, height: 1300))
+            UIColor(red: 1, green: 0.93, blue: 0.78, alpha: 1).setFill()
+            cg.fillEllipse(in: CGRect(x: 940, y: 820, width: 220, height: 220))
+            let ridges: [(CGFloat, UIColor)] = [
+                (1060, UIColor(red: 0.42, green: 0.42, blue: 0.58, alpha: 1)),
+                (1180, UIColor(red: 0.25, green: 0.29, blue: 0.44, alpha: 1)),
+            ]
+            for (index, ridge) in ridges.enumerated() {
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: 0, y: 1400))
+                for x in stride(from: CGFloat(0), through: size.width, by: 12) {
+                    let y = ridge.0 + sin(x / 170 + CGFloat(index) * 2) * 70 + sin(x / 61) * 18
+                    path.addLine(to: CGPoint(x: x, y: y))
+                }
+                path.addLine(to: CGPoint(x: size.width, y: 1400))
+                ridge.1.setFill()
+                path.fill()
+            }
+            gradient([UIColor(red: 0.55, green: 0.47, blue: 0.52, alpha: 1), UIColor(red: 0.10, green: 0.16, blue: 0.27, alpha: 1)],
+                     in: CGRect(x: 0, y: 1300, width: size.width, height: 716))
+        }
+    }
+}
+#endif

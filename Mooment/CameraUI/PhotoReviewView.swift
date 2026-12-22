@@ -1,0 +1,119 @@
+import AVKit
+import SwiftUI
+
+/// 이번에 찍은 사진과 비디오를 넘겨 보고 공유한다.
+struct PhotoReviewView: View {
+    @Environment(CameraModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection: CapturedItem.ID?
+
+    var body: some View {
+        NavigationStack {
+            TabView(selection: $selection) {
+                ForEach(model.items) { item in
+                    Group {
+                        if item.isVideo { VideoPage(item: item) } else { PhotoPage(item: item) }
+                    }
+                    .tag(Optional(item.id))
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .background(.black)
+            .ignoresSafeArea()
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("닫기", systemImage: "chevron.left") { dismiss() }
+                }
+                ToolbarItem(placement: .principal) {
+                    Text("사진 앱에 저장됨").font(.footnote).foregroundStyle(.secondary)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if let current { ShareLink(item: current.url) }
+                }
+            }
+        }
+        .onAppear { selection = model.items.first?.id }
+    }
+
+    private var current: CapturedItem? {
+        model.items.first { $0.id == selection } ?? model.items.first
+    }
+}
+
+private struct VideoPage: View {
+    let item: CapturedItem
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        VideoPlayer(player: player)
+            .onAppear {
+                // 녹화 뒤에 소리가 수화부로 나오지 않게 하고, 무음 스위치를 따른다.
+                try? AVAudioSession.sharedInstance().setCategory(.ambient)
+                let player = AVPlayer(url: item.url)
+                // 사진 앱처럼 소리를 끈 채 바로 재생한다. 소리는 재생 화면에서 켤 수 있다.
+                player.isMuted = true
+                player.play()
+                self.player = player
+            }
+            .onDisappear { player?.pause() }
+            .accessibilityLabel("찍은 비디오")
+    }
+}
+
+private struct PhotoPage: View {
+    let item: CapturedItem
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZoomableImage(image: image ?? item.thumbnail)
+            .task {
+                let url = item.url
+                image = await Task.detached(priority: .userInitiated) {
+                    (try? Data(contentsOf: url)).flatMap { PhotoEncoder.thumbnail(from: $0, maxPixels: 3000) }
+                }.value
+            }
+            .accessibilityLabel("찍은 사진")
+    }
+}
+
+private struct ZoomableImage: UIViewRepresentable {
+    let image: UIImage
+
+    func makeUIView(context: Context) -> ZoomingScrollView { ZoomingScrollView() }
+    func updateUIView(_ view: ZoomingScrollView, context: Context) { view.imageView.image = image }
+
+    final class ZoomingScrollView: UIScrollView, UIScrollViewDelegate {
+        let imageView = UIImageView()
+
+        init() {
+            super.init(frame: .zero)
+            delegate = self
+            maximumZoomScale = 5
+            showsVerticalScrollIndicator = false
+            showsHorizontalScrollIndicator = false
+            contentInsetAdjustmentBehavior = .never
+            imageView.contentMode = .scaleAspectFit
+            addSubview(imageView)
+            let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
+            doubleTap.numberOfTapsRequired = 2
+            addGestureRecognizer(doubleTap)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if zoomScale == 1 { imageView.frame = bounds; contentSize = bounds.size }
+        }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        @objc private func toggleZoom(_ gesture: UITapGestureRecognizer) {
+            guard zoomScale == 1 else { return setZoomScale(1, animated: true) }
+            let point = gesture.location(in: imageView)
+            let size = CGSize(width: bounds.width / 2.5, height: bounds.height / 2.5)
+            zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)
+        }
+    }
+}

@@ -1,0 +1,80 @@
+import Foundation
+import GoogleMobileAds
+
+enum AdResult: Sendable {
+    /// 끝까지 봤다.
+    case earned
+    /// 중간에 닫았다.
+    case dismissed
+    /// 불러오거나 띄우지 못했다.
+    case unavailable
+}
+
+@MainActor
+protocol RewardedAds: AnyObject {
+    func preload()
+    func show() async -> AdResult
+}
+
+@MainActor
+final class GoogleRewardedAds: NSObject, RewardedAds {
+    private var ad: RewardedAd?
+    private var loadedAt = Date.distantPast
+    private var loading: Task<Void, Never>?
+    private var hasStarted = false
+    private var hasEarned = false
+    private var completion: CheckedContinuation<AdResult, Never>?
+
+    func preload() {
+        guard !hasFreshAd, loading == nil else { return }
+        startSDK()
+        loading = Task {
+            ad = try? await RewardedAd.load(with: AppConfig.rewardedAdUnitID, request: Request())
+            ad?.fullScreenContentDelegate = self
+            loadedAt = .now
+            loading = nil
+        }
+    }
+
+    func show() async -> AdResult {
+        guard completion == nil else { return .unavailable }
+        if !hasFreshAd {
+            ad = nil
+            preload()
+            await loading?.value
+        }
+        guard let ad else { return .unavailable }
+        hasEarned = false
+        return await withCheckedContinuation { continuation in
+            completion = continuation
+            ad.present(from: nil) { [weak self] in self?.hasEarned = true }
+        }
+    }
+
+    /// AdMob 광고는 한 시간이 지나면 만료된다.
+    private var hasFreshAd: Bool { ad != nil && Date.now.timeIntervalSince(loadedAt) < 55 * 60 }
+
+    private func startSDK() {
+        guard !hasStarted else { return }
+        hasStarted = true
+        // 조용한 곳에서 쓰는 앱이라 광고도 소리 없이 재생한다.
+        MobileAds.shared.isApplicationMuted = true
+        MobileAds.shared.start()
+    }
+
+    private func finish(_ result: AdResult) {
+        ad = nil
+        completion?.resume(returning: result)
+        completion = nil
+    }
+}
+
+extension GoogleRewardedAds: FullScreenContentDelegate {
+    func adDidDismissFullScreenContent(_ ad: any FullScreenPresentingAd) {
+        finish(hasEarned ? .earned : .dismissed)
+    }
+
+    func ad(_ ad: any FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: any Error) {
+        finish(.unavailable)
+    }
+}
