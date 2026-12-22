@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 앱 아이콘과 같은 모양의 셔터. 흰 테 안의 원에 소리 없음을 뜻하는 줄이 있다.
+/// 흰 테 안의 원에 소리 없음을 뜻하는 줄이 있는 셔터.
 /// 비디오에서는 빨간색이고, 녹화 중에는 네모로 바뀐다.
 struct ShutterButton: View {
     let mode: CaptureMode
