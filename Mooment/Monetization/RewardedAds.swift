@@ -67,6 +67,8 @@ final class GoogleRewardedAds: NSObject, RewardedAds {
         hasStarted = true
         // 조용한 곳에서 쓰는 앱이라 광고도 소리 없이 재생한다.
         MobileAds.shared.isApplicationMuted = true
+        // 추적 권한을 묻지 않으므로 맞춤 광고도 요청하지 않는다. 켜려면 권한 요청과 개인정보 처리방침을 함께 바꾼다.
+        MobileAds.shared.requestConfiguration.publisherPrivacyPersonalizationState = .disabled
         MobileAds.shared.start()
     }
 
