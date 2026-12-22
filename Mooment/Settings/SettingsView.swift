@@ -47,6 +47,8 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Link("개인정보 처리방침", destination: AppConfig.privacyURL)
+                    Link("문의하기", destination: AppConfig.supportURL)
                     LabeledContent("버전", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 } footer: {
                     Text("다른 사람을 동의 없이 촬영하거나 녹음하면 처벌받을 수 있어요.")

@@ -24,9 +24,13 @@ struct OnboardingView: View {
                     .background(Color.brand, in: .rect(cornerRadius: 18))
             }
             .buttonStyle(.plain)
+            Link("개인정보 처리방침", destination: AppConfig.privacyURL)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
         }
         .padding(.horizontal, 28)
-        .padding(.bottom, 20)
+        .padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(.black)
     }

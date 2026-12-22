@@ -16,6 +16,10 @@ enum AppConfig {
     /// App Store Connect에 비소모성 상품으로 등록할 ID.
     static let removeAdsProductID = "com.mooment.app.removeads"
 
+    /// GitHub Pages로 공개하는 `docs` 폴더의 페이지. 주소가 바뀌면 App Store Connect에 적은 주소도 함께 바꾼다.
+    static let supportURL = URL(string: "https://hogenny.github.io/mooment/")!
+    static let privacyURL = supportURL.appending(path: "privacy/")
+
     static let rewardedAdUnitID: String = {
         #if DEBUG
         // Google이 제공하는 테스트 광고 단위. 개발 중 실제 광고를 누르면 계정이 정지될 수 있다.
