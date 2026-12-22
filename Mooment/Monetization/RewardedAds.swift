@@ -1,5 +1,6 @@
 import Foundation
 import GoogleMobileAds
+import os
 
 enum AdResult: Sendable {
     /// 끝까지 봤다.
@@ -18,6 +19,8 @@ protocol RewardedAds: AnyObject {
 
 @MainActor
 final class GoogleRewardedAds: NSObject, RewardedAds {
+    private static let log = Logger(subsystem: "com.mooment.app", category: "ads")
+
     private var ad: RewardedAd?
     private var loadedAt = Date.distantPast
     private var loading: Task<Void, Never>?
@@ -29,8 +32,13 @@ final class GoogleRewardedAds: NSObject, RewardedAds {
         guard !hasFreshAd, loading == nil else { return }
         startSDK()
         loading = Task {
-            ad = try? await RewardedAd.load(with: AppConfig.rewardedAdUnitID, request: Request())
-            ad?.fullScreenContentDelegate = self
+            do {
+                ad = try await RewardedAd.load(with: AppConfig.rewardedAdUnitID, request: Request())
+                ad?.fullScreenContentDelegate = self
+            } catch {
+                ad = nil
+                Self.log.error("광고를 불러오지 못함: \(error.localizedDescription, privacy: .public)")
+            }
             loadedAt = .now
             loading = nil
         }

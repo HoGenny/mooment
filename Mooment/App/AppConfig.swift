@@ -22,13 +22,22 @@ enum AppConfig {
     static let supportURL = URL(string: "https://hogenny.github.io/mooment/")!
     static let privacyURL = supportURL.appending(path: "privacy/")
 
+    /// AdMob에 등록한 보상형 광고 단위. 앱 ID는 Config/Info.plist의 GADApplicationIdentifier에 있다.
+    static let liveRewardedAdUnitID = "ca-app-pub-6095148725236243/8429984198"
+    /// Google이 누구나 쓰도록 공개한 테스트 광고 단위.
+    static let testRewardedAdUnitID = "ca-app-pub-3940256099942544/1712485313"
+
+    /// 개발하면서 실제 광고를 보거나 누르면 계정이 정지될 수 있어서, 직접 설치한 앱에서는 테스트 광고만 쓴다.
     static let rewardedAdUnitID: String = {
         #if DEBUG
-        // Google이 제공하는 테스트 광고 단위. 개발 중 실제 광고를 누르면 계정이 정지될 수 있다.
-        return "ca-app-pub-3940256099942544/1712485313"
+        return testRewardedAdUnitID
         #else
-        #warning("출시 전에 실제 AdMob 보상형 광고 단위 ID로 바꾸세요 (Config/Info.plist의 GADApplicationIdentifier도 함께).")
-        return "ca-app-pub-3940256099942544/1712485313"
+        return isInstalledFromXcode ? testRewardedAdUnitID : liveRewardedAdUnitID
         #endif
     }()
+
+    /// 개발용으로 서명해 기기에 직접 넣은 앱에만 이 파일이 있다. App Store와 TestFlight에서 받은 앱에는 없다.
+    private static var isInstalledFromXcode: Bool {
+        Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") != nil
+    }
 }
