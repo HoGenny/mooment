@@ -7,6 +7,8 @@ struct CapturedItem: Identifiable, Equatable {
     let url: URL
     let thumbnail: UIImage
     var isVideo = false
+    /// 다시 보기용 사본의 크기.
+    var bytes = 0
 }
 
 /// 초점 표시. `point`는 뷰파인더 안의 위치.
@@ -47,7 +49,7 @@ final class CameraModel {
     private(set) var captureCount = 0
     private(set) var isScreenFlashing = false
     private(set) var iconRotation = 0.0
-    /// 이번에 앱을 켜고 찍은 것. 최신이 앞에 온다.
+    /// 이번에 앱을 켜고 찍은 것. 최신이 앞에 오고, 사본이 너무 커지면 오래된 것부터 빠진다.
     private(set) var items: [CapturedItem] = []
     private(set) var isShowingAd = false
     private(set) var paywallReason = PaywallReason.quota
@@ -66,6 +68,9 @@ final class CameraModel {
     @ObservationIgnored private var canUseMicrophone = false
     @ObservationIgnored private var isActive = false
     @ObservationIgnored private var inFlight = 0
+    @ObservationIgnored private var isReviewing = false
+    @ObservationIgnored private let reviewStorageLimit: Int
+    @ObservationIgnored private let reviewFolder: URL
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
@@ -74,6 +79,8 @@ final class CameraModel {
     init(
         engine: any CameraEngine, settings: AppSettings, quota: ShotQuota,
         store: Store, ads: any RewardedAds, library: any PhotoSaving,
+        reviewStorageLimit: Int = AppConfig.reviewStorageLimit,
+        reviewFolder: URL = .temporaryDirectory.appending(path: "Captures"),
         authorize: @escaping @MainActor (AVMediaType) async -> Bool = CameraModel.systemAuthorization
     ) {
         self.engine = engine
@@ -82,8 +89,10 @@ final class CameraModel {
         self.store = store
         self.ads = ads
         self.library = library
+        self.reviewStorageLimit = reviewStorageLimit
+        self.reviewFolder = reviewFolder
         self.authorize = authorize
-        try? FileManager.default.removeItem(at: Self.sessionFolder)
+        try? FileManager.default.removeItem(at: reviewFolder)
         eventTask = Task { [weak self, events = engine.events] in
             for await event in events { self?.handle(event) }
         }
@@ -128,8 +137,16 @@ final class CameraModel {
     }
 
     /// 찍은 사진을 보는 동안에는 카메라를 끈다.
-    func pausePreview() { engine.stop() }
-    func resumePreview() async { if isActive, status != .unauthorized { await startEngine() } }
+    func pausePreview() {
+        isReviewing = true
+        engine.stop()
+    }
+
+    func resumePreview() async {
+        isReviewing = false
+        trimItems()
+        if isActive, status != .unauthorized { await startEngine() }
+    }
 
     private func startEngine() async {
         let wanted = CameraConfiguration(
@@ -296,6 +313,7 @@ final class CameraModel {
         inFlight += 1
         defer {
             inFlight -= 1
+            trimItems()
             endBackgroundTimeIfIdle()
         }
 
@@ -307,9 +325,9 @@ final class CameraModel {
             let encoded = try await Task.detached(priority: .userInitiated) {
                 try PhotoEncoder.encode(frame, as: format)
             }.value
-            let url = try Self.newFile(extension: encoded.type.preferredFilenameExtension ?? "jpg")
+            let url = try newFile(extension: encoded.type.preferredFilenameExtension ?? "jpg")
             try encoded.data.write(to: url)
-            let new = CapturedItem(url: url, thumbnail: encoded.thumbnail)
+            let new = CapturedItem(url: url, thumbnail: encoded.thumbnail, bytes: encoded.data.count)
             item = new
             items.insert(new, at: 0)
             try await library.save(encoded.data, type: encoded.type)
@@ -360,7 +378,7 @@ final class CameraModel {
         let result: Result<RecordedClip, any Error>
         do {
             result = .success(try await engine.record(RecordingOptions(
-                url: try Self.newFile(extension: "mov"),
+                url: try newFile(extension: "mov"),
                 mirrored: isMirrored,
                 prefersCompatibility: settings.format == .jpeg,
                 maxDuration: isMetered ? AppConfig.freeVideoSeconds : nil
@@ -376,6 +394,7 @@ final class CameraModel {
         inFlight += 1
         await keep(result, isMetered: isMetered)
         inFlight -= 1
+        trimItems()
         endBackgroundTimeIfIdle()
         preloadAdIfNeeded()
     }
@@ -384,7 +403,10 @@ final class CameraModel {
         var item: CapturedItem?
         do {
             let clip = try result.get()
-            let new = CapturedItem(url: clip.url, thumbnail: await VideoThumbnail.make(for: clip.url), isVideo: true)
+            let new = CapturedItem(
+                url: clip.url, thumbnail: await VideoThumbnail.make(for: clip.url), isVideo: true,
+                bytes: (try? clip.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            )
             item = new
             items.insert(new, at: 0)
             try await library.saveVideo(at: clip.url)
@@ -402,11 +424,26 @@ final class CameraModel {
 
     // MARK: 파일
 
-    private static let sessionFolder = FileManager.default.temporaryDirectory.appending(path: "Captures")
+    private func newFile(extension fileExtension: String) throws -> URL {
+        try FileManager.default.createDirectory(at: reviewFolder, withIntermediateDirectories: true)
+        return reviewFolder.appending(path: "mooment-\(UUID().uuidString.prefix(8)).\(fileExtension)")
+    }
 
-    private static func newFile(extension fileExtension: String) throws -> URL {
-        try FileManager.default.createDirectory(at: sessionFolder, withIntermediateDirectories: true)
-        return sessionFolder.appending(path: "mooment-\(UUID().uuidString.prefix(8)).\(fileExtension)")
+    /// 사본을 정해진 크기 안으로 줄인다. 저장하는 중이거나 보고 있는 파일을 지우지 않게 그동안은 미룬다.
+    private func trimItems() {
+        guard inFlight == 0, !isReviewing else { return }
+        let kept = Self.keptCount(items.map(\.bytes), limit: reviewStorageLimit)
+        items.dropFirst(kept).forEach(discard)
+    }
+
+    /// 최신부터 더해서 `limit` 안에 드는 개수. 가장 최근 것은 크기와 상관없이 남긴다.
+    nonisolated static func keptCount(_ sizes: [Int], limit: Int) -> Int {
+        var total = 0
+        let fitting = sizes.prefix { size in
+            total += size
+            return total <= limit
+        }.count
+        return max(fitting, min(sizes.count, 1))
     }
 
     private func discard(_ item: CapturedItem) {

@@ -28,6 +28,17 @@ struct FormatPickerTests {
         #expect(PhotoFrameRates(maxFrameRate: 60, shutter: 1.0 / 500).slowest == 30)
     }
 
+    @Test(arguments: [30.0, 60.0])
+    func heatLowersPhotoFrameRate(maxFrameRate: Double) {
+        let high = PhotoFrameRates(maxFrameRate: maxFrameRate, heat: .high)
+        #expect(high.fastest == 24 && high.slowest == 24)
+        let critical = PhotoFrameRates(maxFrameRate: maxFrameRate, heat: .critical)
+        #expect(critical.fastest == 15 && critical.slowest == 15)
+        // 느린 셔터를 고른 상태에서도 최소가 최대를 넘지 않는다.
+        let slow = PhotoFrameRates(maxFrameRate: maxFrameRate, shutter: 1.0 / 15, heat: .high)
+        #expect(slow.fastest == 24 && slow.slowest == 15)
+    }
+
     @Test func videoAvoidsSlowMotionAndBinnedFormats() {
         let formats = [
             format(1920, 1080, 240, .videoRange, binned: true), format(1920, 1080, 60, .videoRange),

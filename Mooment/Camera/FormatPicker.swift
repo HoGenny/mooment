@@ -12,6 +12,20 @@ struct FormatCandidate: Equatable {
     var isBinned = false
 }
 
+/// 카메라가 뜨거워져 부담을 받는 정도.
+enum CameraHeat {
+    case normal, high, critical
+
+    /// 이 정도일 때 넘기지 않을 프레임 수. 미리 낮춰야 카메라가 갑자기 꺼지지 않는다.
+    var frameRateLimit: Int {
+        switch self {
+        case .normal: .max
+        case .high: 24
+        case .critical: 15
+        }
+    }
+}
+
 /// 사진 모드에서 흐르는 프레임 수의 범위. 밝으면 `fastest`까지 올라가고 어두우면 `slowest`까지 내려간다.
 /// iPhone 18 Pro는 12MP 4:3에서 30이 한계다. 60은 약 3MP에서만 나와서, 해상도를 지키고 30을 유지한다.
 struct PhotoFrameRates: Equatable {
@@ -19,10 +33,10 @@ struct PhotoFrameRates: Equatable {
     var slowest: Int
 
     /// 움직일 때 끊겨 보이지 않게 30 아래로는 내려가지 않는다.
-    /// 셔터 속도를 그보다 느리게 직접 정했을 때만 그 시간만큼 늦춘다.
-    init(maxFrameRate: Double, shutter: Double? = nil) {
-        fastest = maxFrameRate >= 60 ? 60 : 30
-        slowest = min(30, shutter.map { max(Int((1 / $0).rounded()), 1) } ?? 30)
+    /// 셔터 속도를 그보다 느리게 직접 정했거나 기기가 뜨거울 때만 늦춘다.
+    init(maxFrameRate: Double, shutter: Double? = nil, heat: CameraHeat = .normal) {
+        fastest = min(maxFrameRate >= 60 ? 60 : 30, heat.frameRateLimit)
+        slowest = min(30, fastest, shutter.map { max(Int((1 / $0).rounded()), 1) } ?? 30)
     }
 }
 

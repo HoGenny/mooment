@@ -50,6 +50,7 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
     private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     private var rotationObservation: NSKeyValueObservation?
     private var lensObservation: NSKeyValueObservation?
+    private var heatObservation: NSKeyValueObservation?
     private var subjectObserver: (any NSObjectProtocol)?
 
     // frameQueue 전용
@@ -134,6 +135,7 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         input = newInput
         observeRotation(of: device)
         observeLens(of: device)
+        observeHeat(of: device)
         observeSubjectArea(of: device)
     }
 
@@ -270,11 +272,13 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
     /// 기기는 이미 잠겨 있어야 한다. 범위를 벗어난 값을 넣으면 앱이 종료된다.
     private func applyPhotoFrameRates(to device: AVCaptureDevice) {
         guard let range = device.activeFormat.videoSupportedFrameRateRanges.max(by: { $0.maxFrameRate < $1.maxFrameRate }) else { return }
-        let rates = PhotoFrameRates(maxFrameRate: range.maxFrameRate, shutter: controls.shutter)
+        let rates = PhotoFrameRates(maxFrameRate: range.maxFrameRate, shutter: controls.shutter, heat: device.heat)
         guard range.minFrameRate <= Double(rates.slowest), Double(rates.fastest) <= range.maxFrameRate else { return }
         let shortest = CMTime(value: 1, timescale: CMTimeScale(rates.fastest))
         let longest = CMTime(value: 1, timescale: CMTimeScale(rates.slowest))
-        // 같은 값을 다시 넣어도 화면이 잠깐 멈칫할 수 있다.
+        // 최소가 최대보다 길어지는 순간이 없게, 늦출 때는 최대부터 바꾼다.
+        // 같은 값을 다시 넣어도 화면이 잠깐 멈칫할 수 있어서 달라진 것만 넣는다.
+        if longest > device.activeVideoMaxFrameDuration { device.activeVideoMaxFrameDuration = longest }
         if device.activeVideoMinFrameDuration != shortest { device.activeVideoMinFrameDuration = shortest }
         if device.activeVideoMaxFrameDuration != longest { device.activeVideoMaxFrameDuration = longest }
     }
@@ -729,6 +733,17 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         }
     }
 
+    /// 뜨거워지면 사진 모드의 프레임을 낮추고, 식으면 되돌린다. 비디오는 고른 프레임이 바뀌면 안 되므로 그대로 둔다.
+    private func observeHeat(of device: AVCaptureDevice) {
+        heatObservation = device.observe(\.systemPressureState, options: [.new]) { [weak self] _, _ in
+            guard let self else { return }
+            sessionQueue.async { [self] in
+                guard current?.mode == .photo else { return }
+                lockDevice { applyPhotoFrameRates(to: $0) }
+            }
+        }
+    }
+
     /// 카메라 컨트롤이 있는 아이폰에서 배율과 노출을 조절한다.
     private func installHardwareControls(for device: AVCaptureDevice) {
         guard session.supportsControls else { return }
@@ -770,6 +785,14 @@ private extension AVCaptureDevice {
         case .builtInWideAngleCamera: .wide
         case .builtInTelephotoCamera: .telephoto
         default: nil
+        }
+    }
+
+    var heat: CameraHeat {
+        switch systemPressureState.level {
+        case .serious: .high
+        case .critical, .shutdown: .critical
+        default: .normal
         }
     }
 

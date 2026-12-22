@@ -9,9 +9,11 @@ enum AppConfig {
     /// 광고를 한 번 끝까지 보면 추가되는 장수.
     static let shotsPerAd = 20
     /// 광고를 불러오지 못할 때 하루 한 번 주는 장수. 급한 순간에 앱이 막히지 않게 한다.
-    static let graceShots = 3
+    static let graceShots = 20
     /// 남은 장수가 이 값 이하가 되면 광고를 미리 불러온다.
     static let adPreloadThreshold = 5
+    /// 앱 안에서 다시 보려고 남겨 두는 사본의 최대 크기(바이트). 원본은 사진 앱에 있다.
+    static let reviewStorageLimit = 300 * 1024 * 1024
 
     /// App Store Connect에 비소모성 상품으로 등록할 ID.
     static let removeAdsProductID = "com.mooment.app.removeads"

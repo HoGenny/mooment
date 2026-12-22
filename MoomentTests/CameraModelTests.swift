@@ -73,6 +73,36 @@ struct CameraModelTests {
         #expect(await model.watchAd() == .unavailable)
     }
 
+    @Test func keepsNewestCopiesWithinLimit() {
+        #expect(CameraModel.keptCount([], limit: 10) == 0)
+        #expect(CameraModel.keptCount([4, 4, 2], limit: 10) == 3)
+        #expect(CameraModel.keptCount([4, 4, 4, 1], limit: 10) == 2)
+        // 하나가 한도보다 커도 방금 찍은 것은 볼 수 있어야 한다.
+        #expect(CameraModel.keptCount([50, 1], limit: 10) == 1)
+    }
+
+    @Test func deletesOldCopiesButNotWhileReviewing() async throws {
+        let model = CameraModel(
+            engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
+            store: Store(defaults: freshDefaults()), ads: ads, library: library,
+            reviewStorageLimit: 1, reviewFolder: .temporaryDirectory.appending(path: UUID().uuidString),
+            authorize: { _ in true }
+        )
+        await model.capture()
+        let first = try #require(model.items.first)
+        model.pausePreview()
+        await model.capture()
+        #expect(model.items.count == 2)
+        #expect(FileManager.default.fileExists(atPath: first.url.path))
+
+        await model.resumePreview()
+        #expect(model.items.count == 1)
+        #expect(model.items.first != first)
+        #expect(!FileManager.default.fileExists(atPath: first.url.path))
+        // 사진 앱에 저장한 원본은 그대로다.
+        #expect(await library.saved.count == 2)
+    }
+
     @Test func preloadsAdOnlyNearTheLimit() async {
         await model.capture()
         #expect(ads.preloads == 0)
