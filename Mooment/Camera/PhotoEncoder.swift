@@ -10,6 +10,17 @@ enum PhotoEncoder {
         let thumbnail: UIImage
     }
 
+    /// 압축은 끝날 때까지 스레드를 붙잡고, 코덱도 따로 스레드를 쓴다. Swift 동시성 스레드에서 여러 장을 한꺼번에 하면
+    /// 코덱이 쓸 스레드가 남지 않아 서로 기다리다 멈출 수 있어서, 전용 큐에서 한 장씩 한다.
+    private static let queue = DispatchQueue(label: "com.mooment.app.encoder", qos: .userInitiated)
+
+    static func encodeInBackground(_ frame: StillFrame, as format: PhotoFormat) async throws -> Encoded {
+        let date = Date.now
+        return try await withCheckedThrowingContinuation { continuation in
+            queue.async { continuation.resume(with: Result { try encode(frame, as: format, date: date) }) }
+        }
+    }
+
     static func encode(_ frame: StillFrame, as format: PhotoFormat, date: Date = .now) throws -> Encoded {
         let type: UTType = format == .heif ? .heic : .jpeg
         let data = NSMutableData()

@@ -33,7 +33,6 @@ enum PhotoFormat: String, CaseIterable, Sendable { case heif, jpeg }
 @MainActor @Observable
 final class AppSettings {
     var hasAcceptedNotice: Bool { didSet { defaults.set(hasAcceptedNotice, forKey: "hasAcceptedNotice") } }
-    var flash: FlashMode { didSet { defaults.set(flash.rawValue, forKey: "flash") } }
     var aspect: PhotoAspect { didSet { defaults.set(aspect.rawValue, forKey: "aspect") } }
     var format: PhotoFormat { didSet { defaults.set(format.rawValue, forKey: "format") } }
     var showsGrid: Bool { didSet { defaults.set(showsGrid, forKey: "showsGrid") } }
@@ -46,15 +45,15 @@ final class AppSettings {
     var recordsAudio: Bool { didSet { defaults.set(recordsAudio, forKey: "recordsAudio") } }
     var usesHaptics: Bool { didSet { defaults.set(usesHaptics, forKey: "usesHaptics") } }
 
-    /// 기본 카메라처럼 타이머는 앱을 다시 켜면 꺼진다.
-    var timer: TimerMode = .off
+    /// 플래시와 타이머는 앱을 다시 켜면 꺼진다. 며칠 전에 켜 둔 플래시가 자는 아이 앞에서 터지면 안 된다.
+    var flash = FlashMode.off
+    var timer = TimerMode.off
 
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasAcceptedNotice = defaults.bool(forKey: "hasAcceptedNotice")
-        flash = defaults.string(forKey: "flash").flatMap(FlashMode.init) ?? .off
         aspect = defaults.string(forKey: "aspect").flatMap(PhotoAspect.init) ?? .fourThree
         format = defaults.string(forKey: "format").flatMap(PhotoFormat.init) ?? .heif
         showsGrid = defaults.bool(forKey: "showsGrid")

@@ -4,6 +4,7 @@ import Foundation
 struct FormatCandidate: Equatable {
     enum Pixel { case fullRange, videoRange, other }
 
+    /// 센서가 세로로 놓인 카메라도 같은 기준으로 고르도록 긴 변을 `width`로 둔다.
     var width: Int
     var height: Int
     var maxFrameRate: Double

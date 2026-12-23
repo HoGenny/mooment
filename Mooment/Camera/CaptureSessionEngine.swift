@@ -47,8 +47,13 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
     private var meteredExposure: Double?
     private var recording: CheckedContinuation<RecordedClip, any Error>?
     private var wantsRecordingToStop = false
+    /// 다시 켜기에 실패했으면 다음에 `start`를 부를 때까지 저절로 되풀이하지 않는다.
+    private var hasFailedToRestart = false
+    /// 지금 쓰는 카메라로 찍은 결과를 바로 세우는 각도.
     private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
-    private var rotationObservation: NSKeyValueObservation?
+    /// 아이콘을 바로 세우는 각도. 앞쪽 센서는 기종마다 놓인 방향이 달라서(iPhone Air는 세로) 언제나 뒤쪽 카메라로 잰다.
+    private var iconCoordinator: AVCaptureDevice.RotationCoordinator?
+    private var iconObservation: NSKeyValueObservation?
     private var lensObservation: NSKeyValueObservation?
     private var heatObservation: NSKeyValueObservation?
     private var subjectObserver: (any NSObjectProtocol)?
@@ -75,9 +80,14 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
             sessionQueue.async { [self] in
                 do {
                     wantsRunning = true
+                    hasFailedToRestart = false
                     let camera = try configure(configuration)
                     if !session.isRunning { session.startRunning() }
-                    continuation.resume(returning: lensInfo(for: camera, configuration))
+                    // 통화 중이거나 다른 앱이 카메라를 쓰고 있으면 켜지지 않는다. 풀리면 `.resumed`로 알린다.
+                    guard session.isRunning || session.isInterrupted else { throw CameraError.notRunning }
+                    var info = lensInfo(for: camera, configuration)
+                    info.isInterrupted = !session.isRunning
+                    continuation.resume(returning: info)
                 } catch {
                     current = nil
                     continuation.resume(throwing: error)
@@ -90,7 +100,8 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         sessionQueue.async { [self] in
             wantsRunning = false
             finishRecording()
-            if session.isRunning { session.stopRunning() }
+            // 통화로 멈춘 동안에도 부른다. 부르지 않으면 통화가 끝날 때 카메라가 저절로 다시 켜진다.
+            session.stopRunning()
         }
         frameQueue.async { [self] in failAllRequests() }
     }
@@ -100,6 +111,7 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
 
+        observeIconRotation()
         let isNewCamera = camera == nil || current?.position != next.position
         if isNewCamera {
             guard let device = Self.device(at: next.position == .back ? .back : .front) else { throw CameraError.noCamera }
@@ -107,7 +119,9 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         }
         guard let camera else { throw CameraError.noCamera }
         // 마이크만 켜고 끌 때는 렌즈, 배율, 초점을 그대로 둔다.
-        let needsFormat = isNewCamera || current?.mode != next.mode || current?.quality != next.quality
+        // 사진 모드에서는 비디오 화질이 바뀌어도 할 일이 없다.
+        let needsFormat = isNewCamera || current?.mode != next.mode
+            || (next.mode == .video && current?.quality != next.quality)
         if needsFormat { try attach(camera) }
         try useOutput(for: next.mode)
         useMicrophone(next.mode == .video && next.recordsAudio)
@@ -133,7 +147,7 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         session.addInput(newInput)
         session.automaticallyConfiguresCaptureDeviceForWideColor = false
         input = newInput
-        observeRotation(of: device)
+        rotationCoordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
         observeLens(of: device)
         observeHeat(of: device)
         observeSubjectArea(of: device)
@@ -159,6 +173,8 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         defer { session.commitConfiguration() }
         try attach(target)
         try applyFormat(to: target, for: current)
+        // 새 렌즈는 초점과 노출을 처음부터 다시 맞춘다. 화면의 초점 표시도 지운다.
+        eventSink.yield(.focusReset)
         return true
     }
 
@@ -256,6 +272,12 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
             if frameOutput.availableVideoPixelFormatTypes.contains(fullRange) {
                 frameOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: fullRange]
             }
+            // 새 앞쪽 카메라(iPhone 17·Air, 최근 아이패드)는 예전 방향에 맞추려고 프레임을 돌려서 준다.
+            // 방향은 저장할 때 적으므로 돌리지 않게 한다. 그대로 두면 셀카가 두 번 돌아간다.
+            if let connection = frameOutput.connection(with: .video),
+               connection.videoRotationAngle != 0, connection.isVideoRotationAngleSupported(0) {
+                connection.videoRotationAngle = 0
+            }
         } else if let connection = movieOutput.connection(with: .video), connection.isVideoStabilizationSupported {
             connection.preferredVideoStabilizationMode = .auto
         }
@@ -299,7 +321,7 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
             zoomStops: configuration.position == .front ? [] : FrameGeometry.zoomStops(
                 minimum: camera.minAvailableVideoZoomFactor,
                 switchOvers: switchOvers(of: camera),
-                nativeCrops: Array(Set(camera.formats.flatMap(\.secondaryNativeResolutionZoomFactors))).sorted(),
+                nativeCrops: nativeCrops(of: camera),
                 maximum: maximumZoom(for: camera),
                 multiplier: multiplier
             ),
@@ -322,8 +344,15 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }
     }
 
+    /// 센서 가운데만 읽어서 화질 손실 없이 확대하는 배율.
+    private func nativeCrops(of camera: AVCaptureDevice) -> [CGFloat] {
+        Set(camera.formats.flatMap(\.secondaryNativeResolutionZoomFactors)).sorted()
+    }
+
+    /// 마지막 렌즈의 다섯 배까지. 뒤쪽 렌즈가 하나뿐이면(iPhone Air 등) 손실 없이 확대하는 지점을 마지막 렌즈로 친다.
     private func maximumZoom(for camera: AVCaptureDevice) -> CGFloat {
-        max(camera.minAvailableVideoZoomFactor, min(camera.maxAvailableVideoZoomFactor, (switchOvers(of: camera).last ?? 1) * 5))
+        let last = switchOvers(of: camera).last ?? (camera.position == .back ? nativeCrops(of: camera).last : nil) ?? 1
+        return max(camera.minAvailableVideoZoomFactor, min(camera.maxAvailableVideoZoomFactor, last * 5))
     }
 
     private func zoomRange(of camera: AVCaptureDevice) -> ClosedRange<CGFloat> {
@@ -426,7 +455,7 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
                 let exposure: AVCaptureDevice.ExposureMode = locked ? .autoExpose : .continuousAutoExposure
                 if device.isExposureModeSupported(exposure) { device.exposureMode = exposure }
             }
-            applyBias(to: device)
+            if controls.locksExposure { applyExposure(to: device) } else { applyBias(to: device) }
             // 고정했을 때는 화면이 바뀌어도 초점을 풀지 않는다.
             device.isSubjectAreaChangeMonitoringEnabled = !locked
         }
@@ -460,6 +489,12 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
             // 렌즈를 바꾸면 새 렌즈에 모든 값이 다시 적용된다.
             if (try? selectDevice(keepingLens: true)) == true { return }
             lockDevice { device in
+                // 초점을 직접 정하거나 자동으로 되돌리면 짚어 둔 초점과 고정이 풀린다. 화면의 표시도 함께 지운다.
+                if (next.lensPosition == nil) != (previous.lensPosition == nil) || (previous.locksExposure && !next.locksExposure) {
+                    device.isSubjectAreaChangeMonitoringEnabled = true
+                    resetFocus(on: device)
+                    eventSink.yield(.focusReset)
+                }
                 if next.lensPosition != previous.lensPosition { applyFocus(to: device) }
                 if next.temperature != previous.temperature { applyWhiteBalance(to: device) }
                 if next.shutter != previous.shutter, current?.mode == .photo { applyPhotoFrameRates(to: device) }
@@ -500,8 +535,8 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         device.setExposureTargetBias(min(max(totalBias, device.minExposureTargetBias), device.maxExposureTargetBias))
     }
 
-    private func applyExposure(to device: AVCaptureDevice) {
-        applyBias(to: device)
+    private func applyExposure(to device: AVCaptureDevice, setsBias: Bool = true) {
+        if setsBias { applyBias(to: device) }
         guard controls.locksExposure, device.isExposureModeSupported(.custom) else {
             if device.isExposurePointOfInterestSupported { device.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5) }
             if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
@@ -598,10 +633,11 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
     func grabFrame(_ options: FrameOptions) async throws -> StillFrame {
         try await withCheckedThrowingContinuation { continuation in
             sessionQueue.async { [self] in
+                let angle = rotationCoordinator?.videoRotationAngleForHorizonLevelCapture ?? 90
                 let request = Request(
                     id: UUID(),
                     options: options,
-                    rotation: rotationCoordinator?.videoRotationAngleForHorizonLevelCapture ?? 90,
+                    rotation: angle - (frameOutput.connection(with: .video)?.videoRotationAngle ?? 0),
                     continuation: continuation
                 )
                 frameQueue.async { [self] in requests.append(request) }
@@ -686,16 +722,26 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
             self?.eventSink.yield(.interrupted)
         }
         center.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
-            self?.eventSink.yield(.resumed)
+            guard let self else { return }
+            sessionQueue.async { [self] in
+                hasFailedToRestart = false
+                restart()
+            }
         }
         center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] _ in
             guard let self else { return }
-            sessionQueue.async { [self] in
-                guard wantsRunning else { return }
-                session.startRunning()
-                eventSink.yield(session.isRunning ? .resumed : .failed)
-            }
+            sessionQueue.async { [self] in restart() }
         }
+    }
+
+    /// 꺼져 있으면 다시 켜고 결과를 알린다. 통화 중에는 켜기에 실패할 때마다 오류 알림이 와서, 한 번만 시도한다.
+    private func restart() {
+        guard wantsRunning else { return }
+        if !session.isRunning, !hasFailedToRestart {
+            session.startRunning()
+            hasFailedToRestart = !session.isRunning
+        }
+        eventSink.yield(session.isRunning ? .resumed : session.isInterrupted ? .interrupted : .failed)
     }
 
     private func observeSubjectArea(of device: AVCaptureDevice) {
@@ -709,17 +755,14 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         }
     }
 
-    private func observeRotation(of device: AVCaptureDevice) {
-        rotationObservation = nil
-        let isBack = device.position == .back
+    private func observeIconRotation() {
+        guard iconCoordinator == nil, let device = Self.device(at: .back) else { return }
         let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
-        rotationCoordinator = coordinator
-        rotationObservation = coordinator.observe(
+        iconCoordinator = coordinator
+        iconObservation = coordinator.observe(
             \.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]
         ) { [weak self] coordinator, _ in
-            // 앞·뒤 카메라는 센서가 서로 반대로 놓여 있어 가로일 때 각도가 뒤집힌다.
-            let angle = Double(coordinator.videoRotationAngleForHorizonLevelCapture)
-            self?.eventSink.yield(.rotated(degrees: isBack ? 90 - angle : angle - 90))
+            self?.eventSink.yield(.rotated(degrees: 90 - Double(coordinator.videoRotationAngleForHorizonLevelCapture)))
         }
     }
 
@@ -754,7 +797,17 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
             sessionQueue.async { [self] in displayZoom = factor * scale }
             eventSink.yield(.zoomChanged(factor * scale))
         }
-        let exposure = AVCaptureSystemExposureBiasSlider(device: device)
+        let exposure = AVCaptureSystemExposureBiasSlider(device: device) { [weak self] bias in
+            guard let self else { return }
+            // 카메라에는 이미 적용된 값이다. 기억해 두지 않으면 초점이 풀릴 때 0으로 돌아간다.
+            sessionQueue.async { [self] in
+                controls.exposureBias = bias
+                focusBias = 0
+                // 셔터 속도를 직접 정했으면 ISO로 밝기를 맞춘다.
+                if controls.locksExposure { lockDevice { applyExposure(to: $0, setsBias: false) } }
+            }
+            eventSink.yield(.exposureChanged(bias))
+        }
         for control in [zoom, exposure] as [AVCaptureControl] where session.canAddControl(control) {
             session.addControl(control)
         }
@@ -771,7 +824,7 @@ private extension FormatCandidate {
         default: .other
         }
         self.init(
-            width: Int(size.width), height: Int(size.height),
+            width: Int(max(size.width, size.height)), height: Int(min(size.width, size.height)),
             maxFrameRate: format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0,
             pixel: pixel, isBinned: format.isVideoBinned
         )

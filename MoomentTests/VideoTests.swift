@@ -160,6 +160,21 @@ struct VideoModeTests {
 
 #if targetEnvironment(simulator)
 @MainActor
+struct SimulatedLensTests {
+    @Test(arguments: [true, false])
+    func matchesTheNumberOfRearLenses(hasSingleLens: Bool) async throws {
+        let engine = SimulatedCameraEngine(hasSingleLens: hasSingleLens)
+        let info = try await engine.start(
+            CameraConfiguration(position: .back, mode: .photo, quality: .hd30, recordsAudio: false)
+        )
+        #expect(info.zoomStops == (hasSingleLens ? [1, 2] : [0.5, 1, 2, 4, 8]))
+        #expect(info.lenses.isEmpty == hasSingleLens)
+        #expect(info.apertureStops.isEmpty == hasSingleLens)
+        engine.stop()
+    }
+}
+
+@MainActor
 struct SimulatedRecordingTests {
     @Test func stopsOnRequestAndWritesPlayableMovie() async throws {
         let engine = SimulatedCameraEngine()

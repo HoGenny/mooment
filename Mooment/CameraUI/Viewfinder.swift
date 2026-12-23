@@ -30,6 +30,7 @@ struct Viewfinder: View {
         // 위에 겹친 셔터를 VoiceOver로 짚을 때 미리보기가 대신 잡히지 않게 한다.
         .accessibilityHidden(true)
         .overlay { if model.settings.showsGrid { GridLines().allowsHitTesting(false) } }
+        .overlay(alignment: .top) { if model.previewAspect == .sixteenNine { topShade } }
         .overlay(alignment: .topLeading) {
             if model.settings.showsHistogram, model.mode == .photo {
                 HistogramView()
@@ -42,7 +43,13 @@ struct Viewfinder: View {
         .overlay { Color.black.opacity(blink).allowsHitTesting(false) }
         .overlay { countdown }
         .overlay { if model.isReconfiguring { Rectangle().fill(.ultraThinMaterial).allowsHitTesting(false) } }
-        .overlay { if model.status == .interrupted { interruption } }
+        .overlay {
+            switch model.status {
+            case .interrupted: stopped("카메라가 잠시 멈췄어요", canRetry: false)
+            case .unavailable: stopped("카메라를 켜지 못했어요", canRetry: true)
+            default: EmptyView()
+            }
+        }
         .clipped()
         .onChange(of: model.captureCount) {
             blink = 1
@@ -50,9 +57,24 @@ struct Viewfinder: View {
         }
     }
 
+    /// 16:9에서는 위쪽 아이콘과 글자가 미리보기 위에 놓인다. 하늘이나 흰 벽을 찍을 때도 읽히게 맨 위만 어둡게 한다.
+    private var topShade: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .black.opacity(0.55), location: 0), .init(color: .black.opacity(0.48), location: 0.38),
+                .init(color: .black.opacity(0.18), location: 0.72), .init(color: .clear, location: 1),
+            ],
+            startPoint: .top, endPoint: .bottom
+        )
+        .frame(height: 116)
+        .allowsHitTesting(false)
+    }
+
     @ViewBuilder private var focusMark: some View {
         if let mark = model.focus {
-            FocusIndicator(mark: mark).id(mark.id).allowsHitTesting(false).accessibilityHidden(true)
+            // 16:9에서는 위쪽 아이콘이 미리보기 위에 있어서 그 아래로 내린다.
+            FocusIndicator(mark: mark, labelTop: model.previewAspect == .sixteenNine ? 56 : 14)
+                .id(mark.id).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 
@@ -69,11 +91,18 @@ struct Viewfinder: View {
         }
     }
 
-    private var interruption: some View {
+    /// 카메라가 멈춘 까닭은 통화, 다른 앱, 발열 등 여러 가지라서 하나로 단정하지 않는다.
+    private func stopped(_ message: LocalizedStringKey, canRetry: Bool) -> some View {
         ZStack {
             Rectangle().fill(.ultraThinMaterial)
-            Label("다른 앱이 카메라를 쓰고 있어요", systemImage: "video.slash")
-                .font(.subheadline.weight(.medium))
+            VStack(spacing: 14) {
+                Label(message, systemImage: "video.slash").font(.subheadline.weight(.medium))
+                if canRetry {
+                    Button("다시 시도") { Task { await model.activate() } }
+                        .buttonStyle(.bordered)
+                        .tint(.brand)
+                }
+            }
         }
     }
 }
@@ -96,6 +125,7 @@ private struct GridLines: View {
 /// 초점 사각형과 노출 조절 해 아이콘.
 private struct FocusIndicator: View {
     let mark: FocusMark
+    let labelTop: CGFloat
     @State private var isSettled = false
     @State private var isDimmed = false
     private let side: CGFloat = 76
@@ -121,7 +151,7 @@ private struct FocusIndicator: View {
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Color.brand, in: .rect(cornerRadius: 4))
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 14)
+                    .padding(.top, labelTop)
             }
         }
         .onAppear { withAnimation(.snappy(duration: 0.25)) { isSettled = true } }

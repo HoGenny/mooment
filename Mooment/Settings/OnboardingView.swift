@@ -3,8 +3,21 @@ import SwiftUI
 /// 처음 한 번만 보여 준다. 촬영 표시와 책임에 대한 동의를 받는다.
 struct OnboardingView: View {
     let onAccept: () -> Void
+    @ScaledMetric(relativeTo: .title2) private var iconWidth = 34.0
 
     var body: some View {
+        // 글자를 크게 쓰면 한 화면에 들어가지 않는다. 동의할 내용이 잘리지 않게 넘겨 볼 수 있게 한다.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content.padding(.top, 24) }
+        }
+        .padding(.horizontal, 28)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(.black)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer()
             Text("소리 없이,\n순간 그대로")
@@ -15,7 +28,7 @@ struct OnboardingView: View {
                 row("hand.raised.fill", "동의 없는 촬영은 안 돼요", "다른 사람을 동의 없이 찍으면 처벌받을 수 있어요.")
             }
             .padding(.top, 40)
-            Spacer()
+            Spacer(minLength: 28)
             Button(action: onAccept) {
                 Text("동의하고 시작하기")
                     .font(.headline)
@@ -29,10 +42,6 @@ struct OnboardingView: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .padding(.horizontal, 28)
-        .padding(.bottom, 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(.black)
     }
 
     private func row(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
@@ -40,7 +49,7 @@ struct OnboardingView: View {
             Image(systemName: symbol)
                 .font(.title2)
                 .foregroundStyle(Color.brand)
-                .frame(width: 34)
+                .frame(width: iconWidth)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
                 Text(detail).font(.subheadline).foregroundStyle(.secondary)

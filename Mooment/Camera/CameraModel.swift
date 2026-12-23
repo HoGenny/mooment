@@ -9,6 +9,8 @@ struct CapturedItem: Identifiable, Equatable {
     var isVideo = false
     /// 다시 보기용 사본의 크기.
     var bytes = 0
+    /// 사진 앱에 저장하지 못한 것은 여기 있는 파일이 전부라서, 공유로 꺼낼 수 있게 지우지 않는다.
+    var isSaved = true
 }
 
 /// 초점 표시. `point`는 뷰파인더 안의 위치.
@@ -24,7 +26,7 @@ final class CameraModel {
     enum Status { case starting, running, unauthorized, interrupted, unavailable }
 
     enum Notice: Identifiable {
-        case photosDenied, saveFailed, captureFailed, recordingFailed, microphoneDenied
+        case photosDenied, saveFailed, keptUnsaved, captureFailed, recordingFailed, microphoneDenied
         var id: Self { self }
     }
 
@@ -54,7 +56,8 @@ final class CameraModel {
     private(set) var isShowingAd = false
     private(set) var paywallReason = PaywallReason.quota
     var isPaywallPresented = false
-    var notice: Notice?
+    /// 알림창도 카메라를 가리므로 타이머를 멈춘다.
+    var notice: Notice? { didSet { if notice != nil { cancelCountdown() } } }
 
     let settings: AppSettings
     let quota: ShotQuota
@@ -67,7 +70,16 @@ final class CameraModel {
     @ObservationIgnored private var position = CameraPosition.back
     @ObservationIgnored private var canUseMicrophone = false
     @ObservationIgnored private var isActive = false
+    /// 찍어서 저장까지 끝나지 않은 것.
     @ObservationIgnored private var inFlight = 0
+    /// 카메라에서 프레임을 기다리는 중인 것. 이때만 카메라를 바꿀 수 없다.
+    @ObservationIgnored private var grabbing = 0
+    /// 조명을 켜고 찍는 중인 것. 연달아 찍을 때 먼저 끝난 쪽이 조명을 끄지 않게 센다.
+    @ObservationIgnored private var litCaptures = 0
+    @ObservationIgnored private var lastLitAt: ContinuousClock.Instant?
+    @ObservationIgnored private var isRetryingToSave = false
+    /// 사진 앱 권한을 확인하는 중. 그동안 셔터를 또 눌러도 한 번만 찍는다.
+    @ObservationIgnored private var isPreparing = false
     @ObservationIgnored private var isReviewing = false
     @ObservationIgnored private let reviewStorageLimit: Int
     @ObservationIgnored private let reviewFolder: URL
@@ -123,8 +135,9 @@ final class CameraModel {
             status = .unauthorized
             return
         }
-        // 광고에서 다른 앱에 다녀온 경우. 광고가 닫히면 watchAd()가 카메라를 켠다.
-        guard !isShowingAd else { return }
+        Task { await retryUnsaved() }
+        // 광고나 찍은 사진을 보다가 다른 앱에 다녀온 경우. 그 화면이 닫히면 resumePreview()가 카메라를 켠다.
+        guard !isShowingAd, !isReviewing else { return }
         await startEngine()
         preloadAdIfNeeded()
     }
@@ -139,6 +152,7 @@ final class CameraModel {
     /// 찍은 사진을 보는 동안에는 카메라를 끈다.
     func pausePreview() {
         isReviewing = true
+        cancelCountdown()
         engine.stop()
     }
 
@@ -163,8 +177,10 @@ final class CameraModel {
                 macro = .unavailable
             }
             lens = info
-            status = .running
+            status = info.isInterrupted ? .interrupted : .running
         } catch {
+            // 다음에 켜질 때 카메라는 1배율부터 시작한다. 배율과 초점도 처음부터 맞추게 렌즈 정보를 버린다.
+            lens = nil
             status = .unavailable
         }
     }
@@ -175,8 +191,10 @@ final class CameraModel {
         withAnimation(.easeIn(duration: 0.25)) { isReconfiguring = false }
     }
 
+    /// 통화 중에 사진 모드로 돌아가거나, 켜지지 않는 카메라에서 반대쪽으로 바꿀 수 있어야 하므로 멈춘 상태도 받는다.
     private var canReconfigure: Bool {
-        status == .running && !isRecording && !isReconfiguring && countdown == nil && inFlight == 0
+        [.running, .interrupted, .unavailable].contains(status)
+            && !isRecording && !isReconfiguring && !isPreparing && countdown == nil && grabbing == 0
     }
 
     func flipCamera() async {
@@ -219,11 +237,20 @@ final class CameraModel {
         case .interrupted:
             cancelCountdown()
             status = .interrupted
-        case .resumed: if isActive { status = .running }
-        case .failed: status = .unavailable
+        case .resumed:
+            guard isActive, !isReviewing, !isShowingAd else { return }
+            // 켜기에 실패했다가 카메라가 스스로 살아났으면 렌즈 정보부터 다시 받는다.
+            if lens == nil { Task { await startEngine() } } else { status = .running }
+        case .failed:
+            cancelCountdown()
+            status = .unavailable
         case .recordingStarted: if isRecording { recordingStartedAt = .now }
         case .macro(let state): macro = state
         case .zoomChanged(let factor): zoom = factor
+        case .exposureChanged(let bias):
+            // 카메라에는 이미 적용됐으므로 다시 보내지 않는다.
+            controls.exposureBias = bias
+            focus?.bias = 0
         case .focusReset: focus = nil
         case .rotated(let degrees): iconRotation = degrees
         }
@@ -276,14 +303,20 @@ final class CameraModel {
     func pressShutter() {
         if countdown != nil { return cancelCountdown() }
         if isRecording { return engine.stopRecording() }
-        guard status == .running, !isShowingAd, !isReconfiguring, inFlight < Self.maxInFlight else { return }
+        // 화면 전체가 하얗게 빛나는 동안에는 "촬영됨"이 보이지 않으므로 새로 찍지 않는다.
+        guard status == .running, !isShowingAd, !isReconfiguring, !isPreparing, !isScreenFlashing,
+              inFlight < Self.maxInFlight else { return }
         quota.refresh()
         guard canShoot else { return presentPaywall(.quota) }
-        if mode == .video {
-            Task { await record() }
-            return
-        }
+        isPreparing = true
         countdownTask = Task {
+            // 찍고 나서 물으면, 허용하지 않았을 때 방금 찍은 것을 잃는다.
+            let access = await library.requestAccess()
+            isPreparing = false
+            guard access != .denied else { return notice = .photosDenied }
+            // 권한 창이 떴으면 여기서 멈춘다. 허용을 누르는 순간에 찍히지 않고, 셔터를 다시 눌러야 찍힌다.
+            guard access == .granted, !Task.isCancelled, status == .running else { return }
+            if mode == .video { return await record() }
             for second in stride(from: settings.timer.rawValue, to: 0, by: -1) {
                 countdown = second
                 try? await Task.sleep(for: .seconds(1))
@@ -294,15 +327,18 @@ final class CameraModel {
         }
     }
 
-    private func cancelCountdown() {
-        guard countdown != nil else { return }
+    /// 다른 화면이 카메라를 가릴 때도 부른다. 안 보이는 곳에서 찍히면 안 된다.
+    func cancelCountdown() {
+        guard countdown != nil || isPreparing else { return }
         countdownTask?.cancel()
         countdown = nil
     }
 
     func presentPaywall(_ reason: PaywallReason) {
+        cancelCountdown()
         paywallReason = reason
         isPaywallPresented = true
+        if reason == .quota, !store.isAdFree { ads.preload() }
     }
 
     // MARK: 사진
@@ -319,12 +355,9 @@ final class CameraModel {
 
         var item: CapturedItem?
         do {
-            let frame = try await grabFrameWithLight()
+            let frame = try await grabFrame()
             captureCount += 1
-            let format = settings.format
-            let encoded = try await Task.detached(priority: .userInitiated) {
-                try PhotoEncoder.encode(frame, as: format)
-            }.value
+            let encoded = try await PhotoEncoder.encodeInBackground(frame, as: settings.format)
             let url = try newFile(extension: encoded.type.preferredFilenameExtension ?? "jpg")
             try encoded.data.write(to: url)
             let new = CapturedItem(url: url, thumbnail: encoded.thumbnail, bytes: encoded.data.count)
@@ -332,15 +365,49 @@ final class CameraModel {
             items.insert(new, at: 0)
             try await library.save(encoded.data, type: encoded.type)
         } catch {
-            if isMetered { quota.refund() }
-            if let item { discard(item) }
-            notice = switch error {
-            case SaveError.denied: .photosDenied
-            case is CameraError: .captureFailed
-            default: .saveFailed
-            }
+            handleFailure(error, item: item, isMetered: isMetered, cameraNotice: .captureFailed)
         }
         preloadAdIfNeeded()
+    }
+
+    private func handleFailure(_ error: any Error, item: CapturedItem?, isMetered: Bool, cameraNotice: Notice) {
+        if isMetered { quota.refund() }
+        switch error {
+        case SaveError.denied:
+            if let item { discard(item) }
+            notice = .photosDenied
+        case is CameraError: notice = cameraNotice
+        default:
+            guard let index = items.firstIndex(where: { $0.id == item?.id }) else { return notice = .saveFailed }
+            items[index].isSaved = false
+            notice = .keptUnsaved
+        }
+    }
+
+    /// 저장 공간을 비우고 돌아오면 저장하지 못한 것을 다시 저장한다.
+    private func retryUnsaved() async {
+        guard !isRetryingToSave else { return }
+        isRetryingToSave = true
+        defer { isRetryingToSave = false }
+        for item in items where !item.isSaved {
+            do {
+                if item.isVideo {
+                    try await library.saveVideo(at: item.url)
+                } else {
+                    let type = UTType(filenameExtension: item.url.pathExtension) ?? .jpeg
+                    try await library.save(Data(contentsOf: item.url), type: type)
+                }
+                if let index = items.firstIndex(where: { $0.id == item.id }) { items[index].isSaved = true }
+            } catch {
+                return
+            }
+        }
+    }
+
+    private func grabFrame() async throws -> StillFrame {
+        grabbing += 1
+        defer { grabbing -= 1 }
+        return try await grabFrameWithLight()
     }
 
     /// 비디오 프레임에는 플래시를 쓸 수 없어서 뒤쪽은 조명, 앞쪽은 화면 밝기로 대신한다.
@@ -349,20 +416,27 @@ final class CameraModel {
         let needsLight = switch settings.flash {
         case .off: false
         case .on: true
-        case .auto: await engine.isSceneDark()
+        // 앞서 찍은 사진의 조명이 켜져 있거나 막 꺼졌으면 어두운 곳인지 잴 수 없다.
+        case .auto: if wasJustLit { true } else { await engine.isSceneDark() }
         }
         guard needsLight else { return try await engine.grabFrame(options) }
 
+        litCaptures += 1
         let usesTorch = lens?.hasTorch == true
         if usesTorch { await engine.setTorch(true) } else { isScreenFlashing = true }
         // 밝아진 화면에 노출과 화이트밸런스가 맞춰질 시간.
         try? await Task.sleep(for: .milliseconds(650))
         let result: Result<StillFrame, any Error>
         do { result = .success(try await engine.grabFrame(options)) } catch { result = .failure(error) }
-        if usesTorch { await engine.setTorch(false) } else { isScreenFlashing = false }
+        litCaptures -= 1
+        lastLitAt = .now
+        if litCaptures == 0 {
+            if usesTorch { await engine.setTorch(false) } else { isScreenFlashing = false }
+        }
         return try result.get()
     }
 
+    private var wasJustLit: Bool { litCaptures > 0 || lastLitAt.map { .now - $0 < .seconds(1) } == true }
     private var isMirrored: Bool { position == .front && settings.mirrorsFrontCamera }
 
     // MARK: 비디오
@@ -412,13 +486,7 @@ final class CameraModel {
             try await library.saveVideo(at: clip.url)
             if clip.reachedLimit, isMetered { presentPaywall(.videoLimit) }
         } catch {
-            if isMetered { quota.refund() }
-            if let item { discard(item) }
-            notice = switch error {
-            case SaveError.denied: .photosDenied
-            case is CameraError: .recordingFailed
-            default: .saveFailed
-            }
+            handleFailure(error, item: item, isMetered: isMetered, cameraNotice: .recordingFailed)
         }
     }
 
@@ -432,8 +500,8 @@ final class CameraModel {
     /// 사본을 정해진 크기 안으로 줄인다. 저장하는 중이거나 보고 있는 파일을 지우지 않게 그동안은 미룬다.
     private func trimItems() {
         guard inFlight == 0, !isReviewing else { return }
-        let kept = Self.keptCount(items.map(\.bytes), limit: reviewStorageLimit)
-        items.dropFirst(kept).forEach(discard)
+        let saved = items.filter(\.isSaved)
+        saved.dropFirst(Self.keptCount(saved.map(\.bytes), limit: reviewStorageLimit)).forEach(discard)
     }
 
     /// 최신부터 더해서 `limit` 안에 드는 개수. 가장 최근 것은 크기와 상관없이 남긴다.

@@ -67,6 +67,15 @@ struct FrameGeometryTests {
 }
 
 struct PhotoEncoderTests {
+    /// 한꺼번에 많이 압축해도 서로 기다리다 멈추지 않아야 한다.
+    @Test(.timeLimit(.minutes(1))) func encodesManyPhotosAtOnce() async throws {
+        let count = try await withThrowingTaskGroup(of: Int.self) { group in
+            for _ in 0..<24 { group.addTask { try await PhotoEncoder.encodeInBackground(makeFrame(), as: .heif).data.count } }
+            return try await group.reduce(0) { $0 + ($1 > 0 ? 1 : 0) }
+        }
+        #expect(count == 24)
+    }
+
     @Test(arguments: [(PhotoFormat.heif, UTType.heic), (.jpeg, .jpeg)])
     func writesFormatOrientationAndDate(format: PhotoFormat, type: UTType) throws {
         let encoded = try PhotoEncoder.encode(makeFrame(orientation: .right), as: format)

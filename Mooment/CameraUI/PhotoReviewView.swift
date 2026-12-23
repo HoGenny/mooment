@@ -25,7 +25,9 @@ struct PhotoReviewView: View {
                     Button("닫기", systemImage: "chevron.left") { dismiss() }
                 }
                 ToolbarItem(placement: .principal) {
-                    Text("사진 앱에 저장됨").font(.footnote).foregroundStyle(.secondary)
+                    Text(current?.isSaved == false ? "사진 앱에 저장하지 못했어요" : "사진 앱에 저장됨")
+                        .font(.footnote)
+                        .foregroundStyle(current?.isSaved == false ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if let current { ShareLink(item: current.url) }
@@ -47,10 +49,10 @@ private struct VideoPage: View {
     var body: some View {
         VideoPlayer(player: player)
             .onAppear {
-                // 녹화 뒤에 소리가 수화부로 나오지 않게 하고, 무음 스위치를 따른다.
-                try? AVAudioSession.sharedInstance().setCategory(.ambient)
+                // 녹화 뒤에 소리가 수화부로 나오지 않게 하고, 듣던 음악을 끊지 않는다.
+                try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
                 let player = AVPlayer(url: item.url)
-                // 사진 앱처럼 소리를 끈 채 바로 재생한다. 소리는 재생 화면에서 켤 수 있다.
+                // 사진 앱처럼 소리를 끈 채 바로 재생한다. 재생 화면에서 소리를 켜면 아이폰이 무음 모드여도 들린다.
                 player.isMuted = true
                 player.play()
                 self.player = player

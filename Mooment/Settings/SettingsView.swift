@@ -71,6 +71,10 @@ struct SettingsView: View {
     }
 
     private func restore() async {
-        message = await store.restore() ? nil : "복원할 구입 내역이 없어요."
+        message = switch await store.restore() {
+        case .restored, .cancelled: nil
+        case .nothingFound: "복원할 구입 내역이 없어요."
+        case .failed: "구입 내역을 확인하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요."
+        }
     }
 }

@@ -125,6 +125,24 @@ struct OptionsTests {
         #expect(model.controls == ManualControls())
     }
 
+    /// Camera Control로 바꾼 값은 카메라에 이미 적용돼 있어서 다시 보내지 않는다.
+    @Test func exposureFromCameraControlIsShown() async {
+        await model.activate()
+        engine.sink.yield(.exposureChanged(1))
+        #expect(await waitUntil { model.controls.exposureBias == 1 })
+        #expect(engine.controls.isEmpty)
+    }
+
+    @Test func flashAndTimerAreOffAfterRelaunch() {
+        let defaults = freshDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.flash = .on
+        settings.timer = .ten
+        let relaunched = AppSettings(defaults: defaults)
+        #expect(relaunched.flash == .off)
+        #expect(relaunched.timer == .off)
+    }
+
     @Test func tappingDoesNothingWhenEverythingIsManual() async {
         await model.activate()
         model.setControls { $0.lensPosition = 0.5 }

@@ -5,17 +5,21 @@ import StoreKit
 @MainActor @Observable
 final class Store {
     enum Outcome { case purchased, pending, cancelled, failed }
+    enum RestoreOutcome { case restored, nothingFound, cancelled, failed }
 
     private(set) var product: Product?
     private(set) var isAdFree: Bool
     private(set) var isWorking = false
 
     @ObservationIgnored private let defaults: UserDefaults
+    /// 로그인 창이 뜰 수 있어서 테스트에서는 바꿔 끼운다.
+    @ObservationIgnored private let sync: @Sendable () async throws -> Void
     @ObservationIgnored private var updates: Task<Void, Never>?
     private static let key = "isAdFree"
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, sync: @escaping @Sendable () async throws -> Void = { try await AppStore.sync() }) {
         self.defaults = defaults
+        self.sync = sync
         // 오프라인으로 켜도 구매한 사람에게 광고가 보이지 않도록 마지막 상태로 시작한다.
         isAdFree = defaults.bool(forKey: Self.key)
     }
@@ -60,13 +64,21 @@ final class Store {
         }
     }
 
-    /// 복원된 구매가 있으면 `true`.
-    func restore() async -> Bool {
+    /// 확인하지 못한 것과 구입 내역이 없는 것을 구분한다. 산 사람에게 내역이 없다고 하면 안 된다.
+    func restore() async -> RestoreOutcome {
+        guard !isWorking else { return .cancelled }
         isWorking = true
         defer { isWorking = false }
-        try? await AppStore.sync()
+        var outcome = RestoreOutcome.nothingFound
+        do {
+            try await sync()
+        } catch StoreKitError.userCancelled {
+            outcome = .cancelled
+        } catch {
+            outcome = .failed
+        }
         await refreshEntitlement()
-        return isAdFree
+        return isAdFree ? .restored : outcome
     }
 
     func refreshEntitlement() async {

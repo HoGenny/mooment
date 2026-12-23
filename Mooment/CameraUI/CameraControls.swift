@@ -71,7 +71,7 @@ struct ZoomPicker: View {
                 ForEach(Array(stops.enumerated()), id: \.element) { index, stop in
                     Button { model.setZoom(stop, animated: true) } label: {
                         Text(index == active ? Self.label(model.zoom) + "×" : Self.label(stop))
-                            .font(.system(size: 14, weight: .medium).monospacedDigit())
+                            .font(.system(size: 14, weight: index == active ? .semibold : .medium).monospacedDigit())
                             .foregroundStyle(index == active ? Color.brand : .white)
                             .fixedSize()
                             .rotationEffect(.degrees(model.iconRotation))
@@ -80,18 +80,20 @@ struct ZoomPicker: View {
                     }
                     .buttonStyle(.plain)
                     // 화면에는 ".5"로 줄여 적지만 읽어 줄 때는 "0.5"여야 한다.
-                    .accessibilityLabel("\(Double(stop).formatted()) 배율")
+                    .accessibilityLabel("\(Self.spoken(index == active ? model.zoom : stop)) 배율")
                     .accessibilityAddTraits(index == active ? .isSelected : [])
                 }
             }
             .background(alignment: .leading) {
-                Circle().fill(.white.opacity(0.16)).frame(width: 34, height: 34)
+                Circle().fill(.white.opacity(0.1)).frame(width: 34, height: 34)
                     .offset(x: CGFloat(active) * spacing + (spacing - 34) / 2)
             }
-            .background { Capsule().fill(.black.opacity(0.32)).frame(height: 38) }
+            // 밝은 하늘 위에서도 숫자가 읽힐 만큼 어둡게 둔다.
+            .background { Capsule().fill(.black.opacity(0.55)).frame(height: 38) }
             .animation(.snappy(duration: 0.25), value: active)
             // 버튼을 누른 채 옆으로 밀면 배율이 부드럽게 바뀐다.
-            .simultaneousGesture(
+            // 함께 인식하게 두면 손을 뗄 때 버튼도 눌려서 원래 배율로 돌아간다.
+            .highPriorityGesture(
                 DragGesture(minimumDistance: 10)
                     .onChanged { value in
                         let start = dragStart ?? model.zoom
@@ -100,8 +102,26 @@ struct ZoomPicker: View {
                     }
                     .onEnded { _ in dragStart = nil }
             )
+        } else if model.zoom > 1.05 {
+            // 전면 카메라에는 배율 버튼이 없다. 손가락으로 확대했을 때만 보여 주고, 누르면 1×로 돌아간다.
+            Button { model.setZoom(1, animated: true) } label: {
+                Text(Self.label(model.zoom) + "×")
+                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(Color.brand)
+                    .fixedSize()
+                    .rotationEffect(.degrees(model.iconRotation))
+                    .frame(width: 48, height: 38)
+                    .background(.black.opacity(0.55), in: .capsule)
+                    .frame(height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(Self.spoken(model.zoom)) 배율")
+            .accessibilityHint("1배율로 돌아가요")
         }
     }
+
+    static func spoken(_ factor: CGFloat) -> String { ((Double(factor) * 10).rounded() / 10).formatted() }
 
     static func label(_ factor: CGFloat) -> String {
         let rounded = (factor * 10).rounded() / 10
@@ -143,7 +163,8 @@ struct ModePicker: View {
                 .glass(in: .capsule, interactive: false)
         }
         .animation(.snappy(duration: 0.3), value: mode)
-        .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in
+        // 함께 인식하게 두면 손을 뗄 때 처음 짚은 버튼도 눌린다.
+        .highPriorityGesture(DragGesture(minimumDistance: 20).onEnded { value in
             // 표시를 끄는 방향에 있는 모드로 옮긴다.
             let index = selected + (value.translation.width > 0 ? 1 : -1)
             if modes.indices.contains(index) { onSelect(modes[index]) }
@@ -169,5 +190,22 @@ struct RecordingTime: View {
 
     static func text(_ seconds: Int) -> String {
         String(format: "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    }
+}
+
+/// 녹화할 수 있는 시간. 마지막 10초는 남은 시간을 세어, 갑자기 멈추지 않게 미리 알린다.
+struct RecordingLimit: View {
+    let start: Date?
+
+    var body: some View {
+        TimelineView(.periodic(from: start ?? .now, by: 1)) { context in
+            let elapsed = start.map { max(0, Int(context.date.timeIntervalSince($0))) } ?? 0
+            let left = max(0, Int(AppConfig.freeVideoSeconds) - elapsed)
+            Group {
+                if left <= 10 { Text("\(left)초 남음") } else { Text("최대 \(Int(AppConfig.freeVideoSeconds / 60))분") }
+            }
+            .font(.system(size: 13, weight: .medium).monospacedDigit())
+            .foregroundStyle(left <= 10 ? Color.brand : .white)
+        }
     }
 }

@@ -4,9 +4,25 @@ struct PaywallView: View {
     @Environment(CameraModel.self) private var model
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var message: LocalizedStringKey?
 
     var body: some View {
+        // 글자를 크게 쓰면 창보다 길어진다. 가격과 조건이 잘리지 않게 넘겨 볼 수 있게 한다.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+        .padding(.horizontal, 20)
+        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.height(isVideoLimit ? 350 : 410)])
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(model.isShowingAd)
+        .task { await store.loadProduct() }
+        // 기다리던 결제가 승인되면 닫는다. 광고가 떠 있을 때 닫으면 광고가 끝난 것을 알 수 없다.
+        .onChange(of: store.isAdFree) { _, isAdFree in if isAdFree, !model.isShowingAd { dismiss() } }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             Image(systemName: "camera.fill")
                 .font(.system(size: 30))
@@ -14,6 +30,7 @@ struct PaywallView: View {
                 .padding(.top, 36)
             Text(title)
                 .font(.title2.bold())
+                .multilineTextAlignment(.center)
                 .contentTransition(.numericText())
                 .padding(.top, 14)
             Text(subtitle)
@@ -39,7 +56,9 @@ struct PaywallView: View {
                             .font(.headline)
                         Text("한 번만 결제하면 하루 제한과 비디오 길이 제한도 없어져요").font(.caption)
                     }
+                    .multilineTextAlignment(.center)
                     .foregroundStyle(.black)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 58)
                     .background(Color.brand, in: .rect(cornerRadius: 18))
                 }
@@ -50,19 +69,20 @@ struct PaywallView: View {
             .disabled(store.isWorking || model.isShowingAd)
 
             HStack(spacing: 20) {
-                Button("구입 복원") { Task { await restore() } }.disabled(store.isWorking)
+                Button { Task { await restore() } } label: { footerLabel("구입 복원") }
+                    .disabled(store.isWorking || model.isShowingAd)
                 // 살지 정하기 전에 판매자를 확인할 수 있어야 한다.
-                if let url = AppConfig.sellerInfoURL { Link("판매자 표기", destination: url) }
+                if let url = AppConfig.sellerInfoURL { Link(destination: url) { footerLabel("판매자 표기") } }
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
-            .padding(.vertical, 16)
+            .padding(.vertical, 2)
         }
-        .padding(.horizontal, 20)
-        .presentationDetents([.height(isVideoLimit ? 350 : 410)])
-        .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(model.isShowingAd)
-        .task { await store.loadProduct() }
+    }
+
+    /// 글자는 작아도 누르는 자리는 넉넉하게 둔다.
+    private func footerLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title).frame(minHeight: 44).contentShape(.rect)
     }
 
     private var adButton: some View {
@@ -116,6 +136,11 @@ struct PaywallView: View {
     }
 
     private func restore() async {
-        if await store.restore() { dismiss() } else { message = "복원할 구입 내역이 없어요." }
+        switch await store.restore() {
+        case .restored: dismiss()
+        case .cancelled: message = nil
+        case .nothingFound: message = "복원할 구입 내역이 없어요."
+        case .failed: message = "구입 내역을 확인하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요."
+        }
     }
 }

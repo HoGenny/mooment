@@ -48,6 +48,8 @@ struct LensInfo: Sendable, Equatable {
     /// 이 렌즈로 녹화할 수 있는 화질과, 실제로 적용된 화질.
     var videoQualities: [VideoQuality]
     var activeQuality: VideoQuality?
+    /// 통화나 다른 앱 때문에 아직 화면이 나오지 않는다.
+    var isInterrupted = false
 }
 
 struct FrameOptions: Sendable {
@@ -88,6 +90,8 @@ enum CameraEvent: Sendable {
     case macro(MacroState)
     /// Camera Control처럼 화면 밖에서 배율이 바뀐 경우.
     case zoomChanged(CGFloat)
+    /// Camera Control로 노출 보정을 바꾼 경우.
+    case exposureChanged(Float)
     case focusReset
     /// 아이콘을 바로 세우기 위한 시계 방향 각도.
     case rotated(degrees: Double)

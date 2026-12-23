@@ -55,10 +55,16 @@ struct CameraView: View {
         }
         .sensoryFeedback(.impact(weight: .light), trigger: model.captureCount) { _, _ in model.settings.usesHaptics }
         .task(id: model.captureCount) { await flashCapturedBadge() }
+        .onChange(of: model.countdown) { _, seconds in
+            // 화면의 큰 숫자를 볼 수 없는 사람에게 찍히는 순간을 알린다.
+            if let seconds, seconds <= 3 { AccessibilityNotification.Announcement(seconds.formatted()).post() }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             case .active: Task { await model.activate() }
             case .background: model.deactivate()
+            // 알림 센터나 앱 전환 화면이 카메라를 가린 채로 찍히지 않게 한다.
+            case .inactive: model.cancelCountdown()
             default: break
             }
         }
@@ -130,7 +136,7 @@ struct CameraView: View {
             if let openOption {
                 OptionTray(
                     selection: Binding { openOption } set: { show($0) }, cornerRadius: layout.floatingRadius,
-                    onOpenSettings: { showsSettings = true }, onClose: { show(nil) }
+                    onOpenSettings: openSettings, onClose: { show(nil) }
                 )
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -139,19 +145,33 @@ struct CameraView: View {
         .frame(width: layout.size.width, height: layout.size.height, alignment: .bottom)
     }
 
+    private func openSettings() {
+        model.cancelCountdown()
+        showsSettings = true
+    }
+
     // MARK: 위쪽
+
+    /// 16:9에서는 위쪽 아이콘과 글자가 미리보기 위에 놓인다.
+    private var isOverPreview: Bool { model.previewAspect == .sixteenNine }
 
     private var topRow: some View {
         ZStack {
             if model.isRecording {
                 RecordingTime(start: model.recordingStartedAt)
-                if !model.store.isAdFree {
-                    Text("최대 \(Int(AppConfig.freeVideoSeconds / 60))분")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.trailing, 18)
+                HStack(spacing: 0) {
+                    if model.lens?.hasTorch == true { topIcon(.light) }
+                    if !model.isRecordingAudio {
+                        Image(systemName: "mic.slash.fill")
+                            .font(.system(size: 17))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .accessibilityLabel("소리 없이 녹화 중")
+                    }
+                    Spacer()
+                    if !model.store.isAdFree { RecordingLimit(start: model.recordingStartedAt) }
                 }
+                .padding(.leading, 8).padding(.trailing, 18)
             } else {
                 HStack(spacing: 0) {
                     ForEach(model.topOptions) { topIcon($0).transition(.scale(scale: 0.6).combined(with: .opacity)) }
@@ -186,7 +206,7 @@ struct CameraView: View {
                 Text("\(remaining)장 남음")
                     .font(.system(size: 13, weight: .medium).monospacedDigit())
                     .contentTransition(.numericText(countsDown: true))
-                    .foregroundStyle(remaining > AppConfig.adPreloadThreshold ? Color.white.opacity(0.6) : .brand)
+                    .foregroundStyle(remaining > AppConfig.adPreloadThreshold ? Color.white.opacity(isOverPreview ? 1 : 0.6) : .brand)
                     .frame(minHeight: 44)
                     .contentShape(.rect)
             }
@@ -288,6 +308,11 @@ struct CameraView: View {
             settingsAlert("소리를 녹음할 수 없어요", "설정에서 마이크를 허용해 주세요. 소리 없이 녹화할 수는 있어요.")
         case .saveFailed:
             Alert(title: Text("저장하지 못했어요"), message: Text("저장 공간이 충분한지 확인한 뒤 다시 찍어 주세요."))
+        case .keptUnsaved:
+            Alert(
+                title: Text("사진 앱에 저장하지 못했어요"),
+                message: Text("저장 공간을 비우고 앱으로 돌아오면 다시 저장해요. 앱을 끄기 전까지는 왼쪽 아래의 작은 사진을 눌러 공유할 수도 있어요.")
+            )
         case .captureFailed:
             Alert(title: Text("사진을 찍지 못했어요"), message: Text("잠시 뒤 다시 찍어 주세요."))
         case .recordingFailed:
@@ -309,6 +334,8 @@ struct CameraView: View {
 
     private var acceptsHardwareShutter: Bool {
         model.status == .running && !model.isPaywallPresented && !showsSettings && !showsReview && !model.isShowingAd
+            // 녹화를 멈추는 것은 알림창이 떠 있어도 되어야 한다.
+            && (model.notice == nil || model.isRecording)
     }
 }
 

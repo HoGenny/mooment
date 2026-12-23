@@ -1,4 +1,5 @@
 import Foundation
+import StoreKit
 import StoreKitTest
 import Testing
 @testable import Mooment
@@ -34,6 +35,20 @@ struct StoreTests {
         #expect(relaunched.isAdFree)
         await relaunched.refreshEntitlement()
         #expect(relaunched.isAdFree)
+    }
+
+    /// 확인에 실패했는데 산 적이 없다고 하면 안 된다.
+    @Test func restoreTellsFailureFromNoPurchase() async {
+        let online = Store(defaults: freshDefaults(), sync: {})
+        #expect(await online.restore() == .nothingFound)
+        let offline = Store(defaults: freshDefaults(), sync: { throw URLError(.notConnectedToInternet) })
+        #expect(await offline.restore() == .failed)
+        let cancelled = Store(defaults: freshDefaults(), sync: { throw StoreKitError.userCancelled })
+        #expect(await cancelled.restore() == .cancelled)
+
+        // 확인에 실패해도 기기에 구입 기록이 있으면 복원된 것이다.
+        #expect(await offline.purchase() == .purchased)
+        #expect(await offline.restore() == .restored)
     }
 
     @Test func refundBringsLimitBack() async throws {

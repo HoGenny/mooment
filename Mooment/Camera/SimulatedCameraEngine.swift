@@ -9,8 +9,17 @@ final class SimulatedCameraEngine: CameraEngine, @unchecked Sendable {
     private let sink: AsyncStream<CameraEvent>.Continuation
     private let scene: UIImage
     private let sceneHistogram: [Float]
+    /// 뒤쪽 렌즈가 하나인 기종. 실제처럼 1×와 2×만 있고 매크로와 렌즈 선택이 없다.
+    private let hasSingleLens: Bool
 
-    @MainActor init() {
+    /// iPhone Air, 17e, 16e. 나머지 시뮬레이터는 모든 기능을 볼 수 있게 렌즈가 셋인 기종처럼 동작한다.
+    private static let singleLensModels = ["iPhone18,4", "iPhone18,5", "iPhone17,5"]
+    static let isSingleLensDevice = singleLensModels.contains(
+        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? ""
+    )
+
+    @MainActor init(hasSingleLens: Bool = SimulatedCameraEngine.isSingleLensDevice) {
+        self.hasSingleLens = hasSingleLens
         (events, sink) = AsyncStream.makeStream()
         scene = Self.drawScene()
         sceneHistogram = Self.histogram(of: scene)
@@ -29,15 +38,15 @@ final class SimulatedCameraEngine: CameraEngine, @unchecked Sendable {
         return LensInfo(
             position: configuration.position,
             mode: configuration.mode,
-            zoomStops: isBack ? [0.5, 1, 2, 4, 8] : [],
-            zoomRange: isBack ? 0.5...20 : 1...5,
+            zoomStops: !isBack ? [] : hasSingleLens ? [1, 2] : [0.5, 1, 2, 4, 8],
+            zoomRange: !isBack ? 1...5 : hasSingleLens ? 1...10 : 0.5...20,
             hasTorch: isBack,
             exposureRange: -2...2,
-            lenses: isBack ? lenses : [],
+            lenses: isBack && !hasSingleLens ? lenses : [],
             supportsManualFocus: isBack,
             supportsWhiteBalance: true,
             shutterStops: ManualControls.shutterStops.filter { configuration.mode == .photo || $0 < 0.04 },
-            apertureStops: isBack ? [1.5, 1.8, 2, 2.4, 2.8, 3.4, 4] : [],
+            apertureStops: isBack && !hasSingleLens ? [1.5, 1.8, 2, 2.4, 2.8, 3.4, 4] : [],
             photoMegapixels: 12,
             videoQualities: VideoQuality.allCases,
             activeQuality: configuration.mode == .video ? configuration.quality : nil
@@ -109,15 +118,16 @@ final class SimulatedCameraEngine: CameraEngine, @unchecked Sendable {
     }
     /// 화면 아래쪽을 누르면 가까운 물체로 치고 매크로 버튼을 보여 준다.
     func focus(at point: CGPoint, locked: Bool) {
-        state.withLock { $0.isMacro = point.y > 0.6 }
-        sink.yield(.macro(point.y > 0.6 ? .on : .unavailable))
+        let isMacro = !hasSingleLens && point.y > 0.6
+        state.withLock { $0.isMacro = isMacro }
+        sink.yield(.macro(isMacro ? .on : .unavailable))
     }
     func setControls(_ controls: ManualControls) { state.withLock { $0.controls = controls } }
 
     func readings() async -> CameraReadings? {
         let (controls, zoom, isMacro) = state.withLock { $0 }
         return CameraReadings(
-            lens: isMacro && zoom >= 1 ? .ultraWide : LensStep.lens(for: zoom, in: lenses, keeping: nil),
+            lens: hasSingleLens ? .wide : isMacro && zoom >= 1 ? .ultraWide : LensStep.lens(for: zoom, in: lenses, keeping: nil),
             lensPosition: controls.lensPosition ?? 0.79,
             shutter: controls.shutter ?? 1 / 125,
             aperture: controls.aperture ?? 1.8

@@ -49,7 +49,8 @@ final class GoogleRewardedAds: NSObject, RewardedAds {
         if !hasFreshAd {
             ad = nil
             preload()
-            await loading?.value
+            // 느린 통신에서 화면이 묶이지 않게 10초까지만 기다린다. 늦게 온 광고는 다음에 쓴다.
+            for _ in 0..<100 where loading != nil { try? await Task.sleep(for: .milliseconds(100)) }
         }
         guard let ad else { return .unavailable }
         hasEarned = false

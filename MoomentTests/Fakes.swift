@@ -3,6 +3,16 @@ import UIKit
 import UniformTypeIdentifiers
 @testable import Mooment
 
+/// 버튼을 눌러 시작한 일은 끝을 기다릴 수 없어서, 결과가 나타날 때까지 잠깐씩 기다린다.
+@MainActor
+func waitUntil(_ condition: () async -> Bool) async -> Bool {
+    for _ in 0..<200 {
+        if await condition() { return true }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return false
+}
+
 func freshDefaults() -> UserDefaults {
     let name = "test-\(UUID().uuidString)"
     return UserDefaults(suiteName: name)!
@@ -23,6 +33,9 @@ final class FakeEngine: CameraEngine, @unchecked Sendable {
     let events: AsyncStream<CameraEvent>
     let sink: AsyncStream<CameraEvent>.Continuation
     var failsToGrab = false
+    var failsToStart = false
+    var isInterrupted = false
+    var isDark = false
     var recordingResult: Result<Bool, any Error> = .success(false)
     private(set) var isRunning = false
     private(set) var configurations: [CameraConfiguration] = []
@@ -39,6 +52,7 @@ final class FakeEngine: CameraEngine, @unchecked Sendable {
     @MainActor var preview: PreviewSource { .image(UIImage()) }
 
     func start(_ configuration: CameraConfiguration) async throws -> LensInfo {
+        if failsToStart { throw CameraError.notRunning }
         isRunning = true
         configurations.append(configuration)
         return LensInfo(
@@ -47,13 +61,15 @@ final class FakeEngine: CameraEngine, @unchecked Sendable {
             lenses: [LensStep(kind: .ultraWide, zoom: 0.5), LensStep(kind: .wide, zoom: 1)],
             supportsManualFocus: configuration.position == .back, supportsWhiteBalance: true,
             shutterStops: ManualControls.shutterStops, apertureStops: apertureStops, photoMegapixels: 12,
-            videoQualities: [.hd30, .uhd30], activeQuality: configuration.mode == .video ? configuration.quality : nil
+            videoQualities: [.hd30, .uhd30], activeQuality: configuration.mode == .video ? configuration.quality : nil,
+            isInterrupted: isInterrupted
         )
     }
 
     func stop() { isRunning = false }
 
-    func grabFrame(_ options: FrameOptions) async throws -> StillFrame {
+    /// 여러 장을 한꺼번에 찍는 테스트가 있어서, 기록하는 일은 한곳에서만 한다.
+    @MainActor func grabFrame(_ options: FrameOptions) async throws -> StillFrame {
         lastOptions = options
         if failsToGrab { throw CameraError.notRunning }
         return makeFrame()
@@ -74,8 +90,8 @@ final class FakeEngine: CameraEngine, @unchecked Sendable {
     func setControls(_ controls: ManualControls) { self.controls.append(controls) }
     func readings() async -> CameraReadings? { nil }
     func histogram() async -> [Float]? { nil }
-    func setTorch(_ on: Bool) async { torchChanges.append(on) }
-    func isSceneDark() async -> Bool { false }
+    @MainActor func setTorch(_ on: Bool) async { torchChanges.append(on) }
+    func isSceneDark() async -> Bool { isDark }
 }
 
 @MainActor
@@ -88,10 +104,28 @@ final class FakeAds: RewardedAds {
 
 actor FakeLibrary: PhotoSaving {
     private var error: (any Error)?
+    private var access = LibraryAccess.granted
+    private var isHeld = false
+    private var held: [CheckedContinuation<Void, Never>] = []
     private(set) var saved: [UTType] = []
     private(set) var savedVideos: [URL] = []
-    func fail(with error: any Error) { self.error = error }
+    func fail(with error: (any Error)?) { self.error = error }
+    func set(_ access: LibraryAccess) { self.access = access }
+    /// `release()`를 부를 때까지 권한 확인과 저장이 끝나지 않는다.
+    func hold() { isHeld = true }
+    func release() {
+        isHeld = false
+        held.forEach { $0.resume() }
+        held = []
+    }
+    var isWaiting: Bool { !held.isEmpty }
+
+    func requestAccess() async -> LibraryAccess {
+        if isHeld { await withCheckedContinuation { held.append($0) } }
+        return access
+    }
     func save(_ data: Data, type: UTType) async throws {
+        if isHeld { await withCheckedContinuation { held.append($0) } }
         if let error { throw error }
         saved.append(type)
     }
