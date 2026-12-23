@@ -45,5 +45,7 @@ struct LocalizationTests {
         #expect(AppConfig.supportURL(language: "ko").path() == "/mooment/")
         #expect(AppConfig.supportURL(language: "ja").path() == "/mooment/ja/")
         #expect(AppConfig.supportURL(language: nil) == AppConfig.supportURL(language: "ko"))
+        #expect(AppConfig.sellerInfoURL(language: "ja")?.path() == "/mooment/ja/tokushoho/")
+        #expect(AppConfig.sellerInfoURL(language: "ko") == nil)
     }
 }

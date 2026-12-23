@@ -49,11 +49,14 @@ struct PaywallView: View {
             .buttonStyle(.plain)
             .disabled(store.isWorking || model.isShowingAd)
 
-            Button("구입 복원") { Task { await restore() } }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .disabled(store.isWorking)
-                .padding(.vertical, 16)
+            HStack(spacing: 20) {
+                Button("구입 복원") { Task { await restore() } }.disabled(store.isWorking)
+                // 살지 정하기 전에 판매자를 확인할 수 있어야 한다.
+                if let url = AppConfig.sellerInfoURL { Link("판매자 표기", destination: url) }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 16)
         }
         .padding(.horizontal, 20)
         .presentationDetents([.height(isVideoLimit ? 350 : 410)])

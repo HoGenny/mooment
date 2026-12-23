@@ -48,6 +48,7 @@ struct SettingsView: View {
 
                 Section {
                     Link("개인정보 처리방침", destination: AppConfig.privacyURL)
+                    if let url = AppConfig.sellerInfoURL { Link("판매자 표기", destination: url) }
                     Link("문의하기", destination: AppConfig.supportURL)
                     LabeledContent("버전", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 } footer: {

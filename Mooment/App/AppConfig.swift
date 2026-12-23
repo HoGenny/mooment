@@ -29,6 +29,13 @@ enum AppConfig {
 
     static let privacyURL = supportURL.appending(path: "privacy/")
 
+    /// 일본 특정상거래법에 따른 판매자 표기. 일본어로 쓸 때만 있다.
+    static let sellerInfoURL = sellerInfoURL(language: Bundle.main.preferredLocalizations.first)
+
+    static func sellerInfoURL(language: String?) -> URL? {
+        language == "ja" ? supportURL(language: language).appending(path: "tokushoho/") : nil
+    }
+
     /// AdMob에 등록한 보상형 광고 단위. 앱 ID는 Config/Info.plist의 GADApplicationIdentifier에 있다.
     static let liveRewardedAdUnitID = "ca-app-pub-6095148725236243/8429984198"
     /// Google이 누구나 쓰도록 공개한 테스트 광고 단위.

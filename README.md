@@ -95,7 +95,7 @@ mooment/
 │   └── InfoPlist.xcstrings    # 앱 이름과 권한 안내 문구
 ├── MoomentTests/            # 단위 테스트
 ├── Config/                  # Info.plist, StoreKit 테스트 상품
-└── docs/                    # 지원·개인정보 처리방침 페이지(일본어는 ja/), 표지 이미지, 개발 메모
+└── docs/                    # 지원·개인정보 처리방침 페이지(일본어는 ja/, 일본 판매자 표기 포함), 표지 이미지, 개발 메모
 ```
 
 ## 앞으로 할 일

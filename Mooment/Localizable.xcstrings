@@ -984,6 +984,16 @@
         }
       }
     },
+    "판매자 표기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特定商取引法に基づく表記"
+          }
+        }
+      }
+    },
     "포맷" : {
       "localizations" : {
         "ja" : {
