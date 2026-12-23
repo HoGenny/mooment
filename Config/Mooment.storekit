@@ -13,6 +13,11 @@
           "description" : "광고 없이 하루 제한 없이 촬영해요.",
           "displayName" : "광고 제거",
           "locale" : "ko"
+        },
+        {
+          "description" : "広告も1日の枚数制限もなく撮影できます。",
+          "displayName" : "広告非表示",
+          "locale" : "ja"
         }
       ],
       "productID" : "com.mooment.app.removeads",

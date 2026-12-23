@@ -140,6 +140,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				ko,
+				ja,
 				Base,
 			);
 			mainGroup = A10000000000000000000070;

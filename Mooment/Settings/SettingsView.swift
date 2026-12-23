@@ -5,7 +5,7 @@ struct SettingsView: View {
     @Environment(Store.self) private var store
     @Environment(CameraModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var message: String?
+    @State private var message: LocalizedStringKey?
 
     var body: some View {
         @Bindable var settings = settings
@@ -15,7 +15,7 @@ struct SettingsView: View {
                     if store.isAdFree {
                         Label("광고 없이 무제한으로 쓰고 있어요", systemImage: "checkmark.seal.fill")
                     } else {
-                        LabeledContent("오늘 남은 촬영", value: "\(model.quota.remaining)장")
+                        LabeledContent("오늘 남은 촬영", value: String(localized: "\(model.quota.remaining)장"))
                         Button { Task { await buy() } } label: {
                             LabeledContent("광고 제거", value: store.product?.displayPrice ?? "")
                         }

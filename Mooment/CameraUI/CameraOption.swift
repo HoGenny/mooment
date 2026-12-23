@@ -12,21 +12,21 @@ enum CameraOption: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .flash: "플래시"
-        case .light: "조명"
-        case .audio: "소리"
-        case .aspect: "비율"
-        case .timer: "타이머"
-        case .quality: "화질"
-        case .exposure: "노출"
-        case .format: "포맷"
-        case .aperture: "렌즈 조리개"
-        case .focus: "초점"
-        case .shutterSpeed: "셔터 속도"
-        case .whiteBalance: "화이트 밸런스"
-        case .histogram: "히스토그램"
-        case .grid: "격자"
-        case .settings: "설정"
+        case .flash: String(localized: "플래시")
+        case .light: String(localized: "조명")
+        case .audio: String(localized: "소리")
+        case .aspect: String(localized: "비율")
+        case .timer: String(localized: "타이머")
+        case .quality: String(localized: "화질")
+        case .exposure: String(localized: "노출")
+        case .format: String(localized: "포맷")
+        case .aperture: String(localized: "렌즈 조리개")
+        case .focus: String(localized: "초점")
+        case .shutterSpeed: String(localized: "셔터 속도")
+        case .whiteBalance: String(localized: "화이트 밸런스")
+        case .histogram: String(localized: "히스토그램")
+        case .grid: String(localized: "격자")
+        case .settings: String(localized: "설정")
         }
     }
 
@@ -66,12 +66,12 @@ enum WhiteBalancePreset: CaseIterable {
 
     var label: String {
         switch self {
-        case .auto: "자동"
-        case .tungsten: "백열등"
-        case .fluorescent: "형광등"
-        case .daylight: "맑은 날"
-        case .cloudy: "흐린 날"
-        case .shade: "그늘"
+        case .auto: String(localized: "자동")
+        case .tungsten: String(localized: "백열등")
+        case .fluorescent: String(localized: "형광등")
+        case .daylight: String(localized: "맑은 날")
+        case .cloudy: String(localized: "흐린 날")
+        case .shade: String(localized: "그늘")
         }
     }
 
@@ -135,19 +135,19 @@ extension CameraModel {
     func valueLabel(_ option: CameraOption) -> String {
         switch option {
         case .flash: settings.flash.label
-        case .light: isVideoLightOn ? "켬" : "끔"
-        case .audio: isRecordingAudio ? "켬" : "끔"
+        case .light: OptionText.toggle(isVideoLightOn)
+        case .audio: OptionText.toggle(isRecordingAudio)
         case .aspect: settings.aspect.label
         case .timer: settings.timer.label
         case .quality: lens?.activeQuality?.label ?? ""
         case .exposure: OptionText.exposure(controls.exposureBias)
         case .format: settings.format.label
-        case .aperture: controls.aperture.map(OptionText.aperture) ?? "자동"
-        case .focus: controls.lensPosition == nil ? "자동" : "수동"
-        case .shutterSpeed: controls.shutter.map(OptionText.shutter) ?? "자동"
+        case .aperture: controls.aperture.map(OptionText.aperture) ?? String(localized: "자동")
+        case .focus: controls.lensPosition == nil ? String(localized: "자동") : String(localized: "수동")
+        case .shutterSpeed: controls.shutter.map(OptionText.shutter) ?? String(localized: "자동")
         case .whiteBalance: whiteBalance.label
-        case .histogram: settings.showsHistogram ? "켬" : "끔"
-        case .grid: settings.showsGrid ? "켬" : "끔"
+        case .histogram: OptionText.toggle(settings.showsHistogram)
+        case .grid: OptionText.toggle(settings.showsGrid)
         case .settings: ""
         }
     }
@@ -168,11 +168,12 @@ extension CameraModel {
 }
 
 enum OptionText {
+    static func toggle(_ isOn: Bool) -> String { isOn ? String(localized: "켬") : String(localized: "끔") }
     static func exposure(_ bias: Float) -> String { bias == 0 ? "0.0" : String(format: "%+.1f", bias) }
     static func aperture(_ value: Float) -> String { String(format: "ƒ%.1f", value) }
     static func shutter(_ seconds: Double) -> String {
         guard seconds > 0, seconds.isFinite else { return "" }
-        return seconds < 1 ? "1/\(Int((1 / seconds).rounded()))" : "\(Int(seconds.rounded()))초"
+        return seconds < 1 ? "1/\(Int((1 / seconds).rounded()))" : String(localized: "\(Int(seconds.rounded()))초")
     }
 }
 
@@ -187,15 +188,15 @@ extension FlashMode {
 
     var label: String {
         switch self {
-        case .off: "끔"
-        case .auto: "자동"
-        case .on: "켬"
+        case .off: String(localized: "끔")
+        case .auto: String(localized: "자동")
+        case .on: String(localized: "켬")
         }
     }
 }
 
 extension TimerMode {
-    var label: String { self == .off ? "끔" : "\(rawValue)초" }
+    var label: String { self == .off ? OptionText.toggle(false) : String(localized: "\(rawValue)초") }
 }
 
 extension PhotoFormat {

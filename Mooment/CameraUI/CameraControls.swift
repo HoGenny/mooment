@@ -36,10 +36,10 @@ struct ShutterButton: View {
 
     private var label: String {
         switch (mode, isStopping) {
-        case (.photo, false): "사진 찍기"
-        case (.photo, true): "타이머 취소"
-        case (.video, false): "녹화 시작"
-        case (.video, true): "녹화 중지"
+        case (.photo, false): String(localized: "사진 찍기")
+        case (.photo, true): String(localized: "타이머 취소")
+        case (.video, false): String(localized: "녹화 시작")
+        case (.video, true): String(localized: "녹화 중지")
         }
     }
 
@@ -79,7 +79,8 @@ struct ZoomPicker: View {
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(Self.label(stop)) 배율")
+                    // 화면에는 ".5"로 줄여 적지만 읽어 줄 때는 "0.5"여야 한다.
+                    .accessibilityLabel("\(Double(stop).formatted()) 배율")
                     .accessibilityAddTraits(index == active ? .isSelected : [])
                 }
             }

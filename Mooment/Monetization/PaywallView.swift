@@ -4,7 +4,7 @@ struct PaywallView: View {
     @Environment(CameraModel.self) private var model
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var message: String?
+    @State private var message: LocalizedStringKey?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,7 +35,7 @@ struct PaywallView: View {
             VStack(spacing: 10) {
                 Button { Task { await buy() } } label: {
                     VStack(spacing: 2) {
-                        Text(store.product.map { "\($0.displayPrice)으로 광고 없이 계속 찍기" } ?? "광고 없이 계속 찍기")
+                        Text(buyTitle)
                             .font(.headline)
                         Text("한 번만 결제하면 하루 제한과 비디오 길이 제한도 없어져요").font(.caption)
                     }
@@ -72,6 +72,11 @@ struct PaywallView: View {
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(.white.opacity(0.12), in: .rect(cornerRadius: 18))
         }
+    }
+
+    private var buyTitle: LocalizedStringKey {
+        guard let product = store.product else { return "광고 없이 계속 찍기" }
+        return "\(product.displayPrice)으로 광고 없이 계속 찍기"
     }
 
     private var isVideoLimit: Bool { model.paywallReason == .videoLimit }

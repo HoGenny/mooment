@@ -47,6 +47,7 @@
 | 광고 | Google Mobile Ads SDK 13 (Swift Package Manager) |
 | 테스트 | Swift Testing, StoreKitTest |
 | 지원 기기 | iPhone, iOS 18 이상 |
+| 지원 언어 | 한국어, 일본어 (String Catalog) |
 
 ## 실행 방법
 
@@ -89,10 +90,12 @@ mooment/
 │   │   └── FormatPicker.swift           # 기기별 해상도·프레임 선택
 │   ├── CameraUI/            # 촬영 화면, 옵션 창, 셔터, 배율, 찍은 사진 보기
 │   ├── Monetization/        # 결제와 광고
-│   └── Settings/            # 첫 안내, 설정
+│   ├── Settings/            # 첫 안내, 설정
+│   ├── Localizable.xcstrings  # 화면 문구 (한국어, 일본어)
+│   └── InfoPlist.xcstrings    # 앱 이름과 권한 안내 문구
 ├── MoomentTests/            # 단위 테스트
 ├── Config/                  # Info.plist, StoreKit 테스트 상품
-└── docs/                    # 지원·개인정보 처리방침 페이지, 표지 이미지, 개발 메모
+└── docs/                    # 지원·개인정보 처리방침 페이지(일본어는 ja/), 표지 이미지, 개발 메모
 ```
 
 ## 앞으로 할 일

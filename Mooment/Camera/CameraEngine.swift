@@ -8,7 +8,7 @@ enum CameraPosition: Sendable { case back, front }
 enum CaptureMode: CaseIterable, Sendable {
     case video, photo
 
-    var label: String { self == .video ? "비디오" : "사진" }
+    var label: String { self == .video ? String(localized: "비디오") : String(localized: "사진") }
 }
 
 enum VideoQuality: String, CaseIterable, Sendable {

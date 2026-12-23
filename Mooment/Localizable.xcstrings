@@ -1,0 +1,1079 @@
+{
+  "sourceLanguage" : "ko",
+  "strings" : {
+    "%@ 배율" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@倍"
+          }
+        }
+      }
+    },
+    "%@으로 광고 없이 계속 찍기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の買い切りで広告を非表示に"
+          }
+        }
+      }
+    },
+    "%lld장" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld枚"
+          }
+        }
+      }
+    },
+    "%lld장 남음" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り%lld枚"
+          }
+        }
+      }
+    },
+    "%lld초" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld秒"
+          }
+        }
+      }
+    },
+    "A" : {
+      "shouldTranslate" : false
+    },
+    "AE/AF 고정" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AE/AFロック"
+          }
+        }
+      }
+    },
+    "개인정보 처리방침" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシーポリシー"
+          }
+        }
+      }
+    },
+    "격자" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グリッド"
+          }
+        }
+      }
+    },
+    "결제 승인을 기다리고 있어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入の承認を待っています。"
+          }
+        }
+      }
+    },
+    "결제 승인을 기다리고 있어요. 승인되면 자동으로 적용돼요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入の承認を待っています。承認されると自動で反映されます。"
+          }
+        }
+      }
+    },
+    "결제하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入できませんでした。通信状況を確認して、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "고효율성 (HEIF)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高効率（HEIF）"
+          }
+        }
+      }
+    },
+    "광고 보고 %lld장 더 찍기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "広告を見てあと%lld枚撮る"
+          }
+        }
+      }
+    },
+    "광고 없이 계속 찍기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "買い切りで広告を非表示に"
+          }
+        }
+      }
+    },
+    "광고 없이 무제한으로 쓰고 있어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "広告なし・無制限で利用中です"
+          }
+        }
+      }
+    },
+    "광고 제거" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "広告を非表示にする"
+          }
+        }
+      }
+    },
+    "광고를 끝까지 보면 %lld장이 추가돼요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "広告を最後まで見ると、%lld枚追加されます。"
+          }
+        }
+      }
+    },
+    "광고를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "広告を読み込めませんでした。しばらくしてからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "구입 복원" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入を復元"
+          }
+        }
+      }
+    },
+    "그늘" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日陰"
+          }
+        }
+      }
+    },
+    "끔" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフ"
+          }
+        }
+      }
+    },
+    "노출" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "露出"
+          }
+        }
+      }
+    },
+    "녹화 시작" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画を開始"
+          }
+        }
+      }
+    },
+    "녹화 중 %lld초" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画中、%lld秒"
+          }
+        }
+      }
+    },
+    "녹화 중지" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画を停止"
+          }
+        }
+      }
+    },
+    "녹화하지 못했어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画できませんでした"
+          }
+        }
+      }
+    },
+    "높은 호환성 (JPEG)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "互換性優先（JPEG）"
+          }
+        }
+      }
+    },
+    "다른 사람을 동의 없이 찍으면 처벌받을 수 있어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "盗撮は法律や条例で罰せられます。"
+          }
+        }
+      }
+    },
+    "다른 사람을 동의 없이 촬영하거나 녹음하면 처벌받을 수 있어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人を撮影・録音するときは、必ず相手の同意を得てください。盗撮は法律や条例で罰せられます。"
+          }
+        }
+      }
+    },
+    "다른 앱이 카메라를 쓰고 있어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのアプリがカメラを使用中です"
+          }
+        }
+      }
+    },
+    "닫기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "동의 없는 촬영은 안 돼요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人を撮るときは必ず同意を"
+          }
+        }
+      }
+    },
+    "동의하고 시작하기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同意してはじめる"
+          }
+        }
+      }
+    },
+    "렌즈 조리개" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絞り"
+          }
+        }
+      }
+    },
+    "맑은 날" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晴天"
+          }
+        }
+      }
+    },
+    "망원" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "望遠"
+          }
+        }
+      }
+    },
+    "매일 %lld장이 자정에 다시 채워져요.\n비디오는 하나를 한 장으로 세요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毎日0時に、また%lld枚撮れるようになります。\nビデオは1本を1枚として数えます。"
+          }
+        }
+      }
+    },
+    "매크로" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マクロ"
+          }
+        }
+      }
+    },
+    "메인" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メイン"
+          }
+        }
+      }
+    },
+    "무료 비디오는 %lld분까지예요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無料版のビデオは%lld分までです"
+          }
+        }
+      }
+    },
+    "문의하기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お問い合わせ"
+          }
+        }
+      }
+    },
+    "방금 찍은 항목" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近撮った写真とビデオ"
+          }
+        }
+      }
+    },
+    "백열등" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電球"
+          }
+        }
+      }
+    },
+    "버전" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バージョン"
+          }
+        }
+      }
+    },
+    "보정 없음" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "補正なし"
+          }
+        }
+      }
+    },
+    "복원할 구입 내역이 없어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元できる購入履歴がありません。"
+          }
+        }
+      }
+    },
+    "비디오" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオ"
+          }
+        }
+      }
+    },
+    "비율" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縦横比"
+          }
+        }
+      }
+    },
+    "사진" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真"
+          }
+        }
+      }
+    },
+    "사진 앱에 저장됨" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真アプリに保存済み"
+          }
+        }
+      }
+    },
+    "사진 찍기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を撮る"
+          }
+        }
+      }
+    },
+    "사진 포맷" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真のフォーマット"
+          }
+        }
+      }
+    },
+    "사진은 ‘촬영됨’, 비디오는 빨간 녹화 시간이 나타나요. 이 표시는 끌 수 없어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真は「撮影しました」、ビデオは赤い録画時間が表示されます。この表示は消せません。"
+          }
+        }
+      }
+    },
+    "사진을 찍지 못했어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を撮れませんでした"
+          }
+        }
+      }
+    },
+    "설정" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
+          }
+        }
+      }
+    },
+    "설정 열기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定を開く"
+          }
+        }
+      }
+    },
+    "설정에서 마이크를 허용해 주세요. 소리 없이 녹화할 수는 있어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定アプリでマイクへのアクセスを許可してください。音声なしでも録画できます。"
+          }
+        }
+      }
+    },
+    "설정에서 사진 추가를 허용해 주세요. 이번 촬영은 횟수에서 빠지지 않았어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定アプリで写真の追加を許可してください。今回の撮影は枚数に数えていません。"
+          }
+        }
+      }
+    },
+    "설정에서 카메라 접근을 허용하면 바로 찍을 수 있어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定アプリでカメラへのアクセスを許可すると、すぐに撮影できます。"
+          }
+        }
+      }
+    },
+    "셔터 속도" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シャッター速度"
+          }
+        }
+      }
+    },
+    "셔터음도 녹화음도 없어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シャッター音も録画音も鳴りません"
+          }
+        }
+      }
+    },
+    "소리" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声"
+          }
+        }
+      }
+    },
+    "소리 없이,\n순간 그대로" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音を立てずに、\n瞬間をそのまま"
+          }
+        }
+      }
+    },
+    "소리를 녹음할 수 없어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声を録音できません"
+          }
+        }
+      }
+    },
+    "수동" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動"
+          }
+        }
+      }
+    },
+    "오늘 %lld장 남음" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日は残り%lld枚"
+          }
+        }
+      }
+    },
+    "오늘 %lld장 더 찍을 수 있어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日はあと%lld枚撮れます"
+          }
+        }
+      }
+    },
+    "오늘 남은 촬영" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の残り枚数"
+          }
+        }
+      }
+    },
+    "오늘 무료 촬영을 다 썼어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の無料分を使い切りました"
+          }
+        }
+      }
+    },
+    "옵션 닫기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オプションを閉じる"
+          }
+        }
+      }
+    },
+    "완료" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        }
+      }
+    },
+    "울트라 와이드" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超広角"
+          }
+        }
+      }
+    },
+    "위쪽에 고정" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上部に固定"
+          }
+        }
+      }
+    },
+    "자는 아이, 반려동물, 조용한 공간을 방해하지 않고 찍어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "眠っている赤ちゃんやペットのそばでも、静かな場所でも、邪魔をせずに撮れます。"
+          }
+        }
+      }
+    },
+    "자동" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動"
+          }
+        }
+      }
+    },
+    "잠시 뒤 다시 찍어 주세요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しばらくしてからもう一度撮影してください。"
+          }
+        }
+      }
+    },
+    "저장 공간이 충분한지 확인한 뒤 다시 찍어 주세요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空き容量を確認してから、もう一度撮影してください。"
+          }
+        }
+      }
+    },
+    "저장하지 못했어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存できませんでした"
+          }
+        }
+      }
+    },
+    "전면 카메라 좌우 반전" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前面カメラを左右反転"
+          }
+        }
+      }
+    },
+    "조명" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライト"
+          }
+        }
+      }
+    },
+    "좌우 반전을 켜면 셀카가 화면에 보이는 그대로 저장돼요. JPEG를 고르면 비디오도 호환성이 높은 H.264로 저장돼요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左右反転をオンにすると、自撮りが画面に見えているとおりに保存されます。JPEGを選ぶと、ビデオも互換性の高いH.264で保存されます。"
+          }
+        }
+      }
+    },
+    "지금은 광고가 없어서 %lld장을 그냥 드릴게요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いま表示できる広告がないため、%lld枚をプレゼントします。"
+          }
+        }
+      }
+    },
+    "찍은 비디오" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影したビデオ"
+          }
+        }
+      }
+    },
+    "찍은 비디오는 사진 앱에 저장했어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影したビデオは写真アプリに保存しました。"
+          }
+        }
+      }
+    },
+    "찍은 사진" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影した写真"
+          }
+        }
+      }
+    },
+    "찍을 때는 화면에 표시돼요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影すると画面に表示が出ます"
+          }
+        }
+      }
+    },
+    "초점" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォーカス"
+          }
+        }
+      }
+    },
+    "초점 거리" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォーカスの位置"
+          }
+        }
+      }
+    },
+    "촬영" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影"
+          }
+        }
+      }
+    },
+    "촬영 옵션" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影オプション"
+          }
+        }
+      }
+    },
+    "촬영됨" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影しました"
+          }
+        }
+      }
+    },
+    "촬영할 때 진동" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影時に振動"
+          }
+        }
+      }
+    },
+    "최대 %lld분" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大%lld分"
+          }
+        }
+      }
+    },
+    "카메라 전환" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カメラを切り替え"
+          }
+        }
+      }
+    },
+    "카메라를 쓸 수 없어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カメラを使用できません"
+          }
+        }
+      }
+    },
+    "켬" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オン"
+          }
+        }
+      }
+    },
+    "타이머" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイマー"
+          }
+        }
+      }
+    },
+    "타이머 취소" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイマーをキャンセル"
+          }
+        }
+      }
+    },
+    "포맷" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォーマット"
+          }
+        }
+      }
+    },
+    "플래시" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フラッシュ"
+          }
+        }
+      }
+    },
+    "한 번만 결제하면 하루 제한과 비디오 길이 제한도 없어져요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1日の枚数とビデオの長さの制限もなくなります"
+          }
+        }
+      }
+    },
+    "형광등" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蛍光灯"
+          }
+        }
+      }
+    },
+    "화면 위쪽에 이 버튼을 둬요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このボタンを画面の上部に表示します"
+          }
+        }
+      }
+    },
+    "화이트 밸런스" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホワイトバランス"
+          }
+        }
+      }
+    },
+    "화질" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画質"
+          }
+        }
+      }
+    },
+    "흐린 날" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "くもり"
+          }
+        }
+      }
+    },
+    "히스토그램" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ヒストグラム"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

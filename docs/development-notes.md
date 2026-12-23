@@ -19,3 +19,11 @@
 - 수동 값을 정하면 입력을 렌즈 하나로 바꾸고, 모두 자동으로 돌리면 되돌립니다(`CaptureSessionEngine.selectDevice`).
 - 셔터 속도를 정했을 때 iOS 27부터는 카메라가 나머지 노출을 계속 맞추고, 그 이전에는 정한 순간의 밝기에 ISO를 맞춥니다.
 - 라이브 포토, 야간 모드, 심도, 스타일은 넣지 않았습니다. 야간 모드는 `AVCapturePhotoOutput`이 있어야 하는데 그러면 셔터음이 납니다. 나머지는 프레임으로 직접 만들어야 합니다.
+
+## 문구와 번역
+
+- 한국어가 원문이고 코드에 그대로 적습니다. 일본어는 `Mooment/Localizable.xcstrings`에, 앱 이름과 권한 안내는 `Mooment/InfoPlist.xcstrings`에 있습니다.
+- `Text("…")`처럼 SwiftUI에 바로 넘기는 문구는 저절로 번역됩니다. `String`으로 다루는 문구는 `String(localized: "…")`로 감싸야 합니다.
+- 문구를 더하거나 고치면 Xcode에서 한 번 빌드해 목록을 갱신하고 일본어를 채웁니다. 빠진 번역은 `LocalizationTests`가 알려 줍니다.
+- 일본어 화면은 Xcode 스킴의 App Language를 Japanese로 바꿔 확인합니다. 권한 창은 앱이 아니라 시스템 언어를 따릅니다.
+- 앱 안의 지원·개인정보 처리방침 링크는 앱 언어에 맞춰 `docs/` 또는 `docs/ja/`를 엽니다. 한쪽 내용을 고치면 다른 쪽도 함께 고칩니다.

@@ -51,7 +51,7 @@ struct OptionTray: View {
 
     private var pinButton: some View {
         let isPinned = model.pins.contains(selection)
-        return roundButton(label: "위쪽에 고정") {
+        return roundButton(label: String(localized: "위쪽에 고정")) {
             withAnimation(.snappy) { model.togglePin(selection) }
         } content: {
             Image(systemName: isPinned ? "pin.fill" : "pin")
@@ -93,10 +93,10 @@ struct OptionTray: View {
     private var automatic: (isOn: Bool, label: String, reset: () -> Void)? {
         let controls = model.controls
         return switch selection {
-        case .exposure: (controls.exposureBias == 0, "보정 없음", { model.setControls { $0.exposureBias = 0 } })
-        case .focus: (controls.lensPosition == nil, "자동", { model.setControls { $0.lensPosition = nil } })
-        case .shutterSpeed: (controls.shutter == nil, "자동", { model.setControls { $0.shutter = nil } })
-        case .aperture: (controls.aperture == nil, "자동", { model.setControls { $0.aperture = nil } })
+        case .exposure: (controls.exposureBias == 0, String(localized: "보정 없음"), { model.setControls { $0.exposureBias = 0 } })
+        case .focus: (controls.lensPosition == nil, String(localized: "자동"), { model.setControls { $0.lensPosition = nil } })
+        case .shutterSpeed: (controls.shutter == nil, String(localized: "자동"), { model.setControls { $0.shutter = nil } })
+        case .aperture: (controls.aperture == nil, String(localized: "자동"), { model.setControls { $0.aperture = nil } })
         default: nil
         }
     }
@@ -153,7 +153,8 @@ struct OptionTray: View {
             HStack(spacing: 11) {
                 Image(systemName: "person.fill").font(.system(size: 13)).accessibilityHidden(true)
                 DotSlider(
-                    label: "초점 거리", value: "\(Int(position * 100))%", count: Self.focusSteps, index: index, isDenseNearStart: true
+                    label: String(localized: "초점 거리"), value: "\(Int(position * 100))%",
+                    count: Self.focusSteps, index: index, isDenseNearStart: true
                 ) { index in model.setControls { $0.lensPosition = Float(index) / Float(Self.focusSteps - 1) } }
                 Image(systemName: "mountain.2.fill").font(.system(size: 12)).accessibilityHidden(true)
             }
@@ -206,7 +207,7 @@ struct OptionTray: View {
                 model.setControls { $0.temperature = preset.temperature }
             }
         }
-        case .light, .audio, .histogram, .grid: ["끔", "켬"].map { value in
+        case .light, .audio, .histogram, .grid: [false, true].map(OptionText.toggle).map { value in
             let isSelected = model.valueLabel(selection) == value
             return .init(id: value, isSelected: isSelected) { if !isSelected { model.toggle(selection) } }
         }

@@ -8,9 +8,9 @@ enum LensKind: Int, CaseIterable, Comparable, Sendable {
 
     var label: String {
         switch self {
-        case .ultraWide: "울트라 와이드"
-        case .wide: "메인"
-        case .telephoto: "망원"
+        case .ultraWide: String(localized: "울트라 와이드")
+        case .wide: String(localized: "메인")
+        case .telephoto: String(localized: "망원")
         }
     }
 }
