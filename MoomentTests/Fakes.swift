@@ -13,9 +13,19 @@ func waitUntil(_ condition: () async -> Bool) async -> Bool {
     return false
 }
 
-func freshDefaults() -> UserDefaults {
-    let name = "test-\(UUID().uuidString)"
-    return UserDefaults(suiteName: name)!
+func freshDefaults() -> UserDefaults { MemoryDefaults() }
+
+/// 파일로 남기지 않는 저장소. 테스트마다 파일을 만들면 여러 번 돌린 시뮬레이터가 어느 앱의 설정도 저장하지 못하게 된다.
+private final class MemoryDefaults: UserDefaults, @unchecked Sendable {
+    private var values: [String: Any] = [:]
+
+    init() { super.init(suiteName: nil)! }
+
+    override func object(forKey key: String) -> Any? { values[key] }
+    override func set(_ value: Any?, forKey key: String) { values[key] = value }
+    override func set(_ value: Bool, forKey key: String) { values[key] = value }
+    override func set(_ value: Int, forKey key: String) { values[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil }
 }
 
 func makeFrame(width: Int = 400, height: Int = 300, orientation: CGImagePropertyOrientation = .right) -> StillFrame {
@@ -47,11 +57,15 @@ final class FakeEngine: CameraEngine, @unchecked Sendable {
     private(set) var focusRequests = 0
     var apertureStops: [Float] = []
 
+    /// 카메라를 바꾸는 데 걸리는 시간.
+    var startDelay: Duration?
+
     init() { (events, sink) = AsyncStream.makeStream() }
 
     @MainActor var preview: PreviewSource { .image(UIImage()) }
 
     func start(_ configuration: CameraConfiguration) async throws -> LensInfo {
+        if let startDelay { try? await Task.sleep(for: startDelay) }
         if failsToStart { throw CameraError.notRunning }
         isRunning = true
         configurations.append(configuration)
@@ -133,4 +147,12 @@ actor FakeLibrary: PhotoSaving {
         if let error { throw error }
         savedVideos.append(url)
     }
+}
+
+@MainActor
+final class FakeHost: HostActivity {
+    private(set) var isSaving = false
+    func keepScreenOn(_ isOn: Bool) {}
+    func beginSaving() { isSaving = true }
+    func endSaving() { isSaving = false }
 }

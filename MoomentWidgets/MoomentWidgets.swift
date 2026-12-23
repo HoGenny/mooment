@@ -1,0 +1,31 @@
+import SwiftUI
+import WidgetKit
+
+/// 잠금화면 아래쪽, 제어 센터, 동작 버튼에 놓을 수 있는 버튼.
+@main
+struct MoomentWidgets: WidgetBundle {
+    var body: some Widget {
+        OpenCameraControl()
+        CaptureControl()
+    }
+}
+
+struct OpenCameraControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.mooment.app.open-camera") {
+            ControlWidgetButton(action: OpenCameraIntent()) { Label("카메라 열기", systemImage: "camera") }
+        }
+        .displayName("카메라 열기")
+        .description("소리 없이 찍는 카메라를 열어요.")
+    }
+}
+
+struct CaptureControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.mooment.app.capture") {
+            ControlWidgetButton(action: CaptureIntent()) { Label("바로 찍기", systemImage: "camera.fill") }
+        }
+        .displayName("바로 찍기")
+        .description("잠금화면에서 소리 없이 찍는 카메라를 열어요.")
+    }
+}

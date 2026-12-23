@@ -130,3 +130,12 @@ protocol CameraEngine: AnyObject, Sendable {
     /// 자동 플래시가 켜져야 할 만큼 어두운지.
     func isSceneDark() async -> Bool
 }
+
+@MainActor
+func makeCameraEngine() -> any CameraEngine {
+    #if targetEnvironment(simulator)
+    SimulatedCameraEngine()
+    #else
+    CaptureSessionEngine()
+    #endif
+}

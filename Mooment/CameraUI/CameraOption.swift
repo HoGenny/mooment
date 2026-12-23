@@ -3,7 +3,7 @@ import SwiftUI
 /// 옵션 창과 화면 위쪽에 놓이는 항목. 선언한 순서대로 옵션 창에 나온다.
 /// 자주 바꾸는 구도 → 빛 → 수동 조절 → 나머지 순서다.
 enum CameraOption: String, CaseIterable, Identifiable {
-    case audio, quality, timer, aspect, grid
+    case audio, quality, timer, aspect, grid, level, dateStamp
     case flash, light, exposure, focus
     case shutterSpeed, whiteBalance, aperture
     case histogram, format, settings
@@ -26,25 +26,27 @@ enum CameraOption: String, CaseIterable, Identifiable {
         case .whiteBalance: String(localized: "화이트 밸런스")
         case .histogram: String(localized: "히스토그램")
         case .grid: String(localized: "격자")
+        case .level: String(localized: "수평계")
+        case .dateStamp: String(localized: "날짜")
         case .settings: String(localized: "설정")
         }
     }
 
     /// 켜고 끄기만 하는 항목. 위쪽 아이콘을 누르면 바로 바뀐다.
-    var isToggle: Bool { [.light, .audio, .histogram, .grid].contains(self) }
+    var isToggle: Bool { [.light, .audio, .histogram, .grid, .level, .dateStamp].contains(self) }
 
     /// 이 모드와 렌즈에서 실제로 동작하는 항목만 보여 준다.
     static func available(mode: CaptureMode, lens: LensInfo?) -> [CameraOption] {
         allCases.filter { option in
             switch option {
-            case .flash, .aspect, .timer, .format, .histogram: mode == .photo
+            case .flash, .aspect, .timer, .format, .histogram, .dateStamp: mode == .photo
             case .light: mode == .video && lens?.hasTorch == true
             case .audio, .quality: mode == .video
             case .aperture: (lens?.apertureStops.count ?? 0) > 1
             case .focus: lens?.supportsManualFocus == true
             case .shutterSpeed: lens?.shutterStops.isEmpty == false
             case .whiteBalance: lens?.supportsWhiteBalance == true
-            case .exposure, .grid, .settings: true
+            case .exposure, .grid, .level, .settings: true
             }
         }
     }
@@ -127,6 +129,8 @@ extension CameraModel {
         case .whiteBalance: controls.temperature != nil
         case .histogram: settings.showsHistogram
         case .grid: settings.showsGrid
+        case .level: settings.showsLevel
+        case .dateStamp: stampsDate
         case .audio, .quality, .format, .settings: false
         }
     }
@@ -148,6 +152,8 @@ extension CameraModel {
         case .whiteBalance: whiteBalance.label
         case .histogram: OptionText.toggle(settings.showsHistogram)
         case .grid: OptionText.toggle(settings.showsGrid)
+        case .level: OptionText.toggle(settings.showsLevel)
+        case .dateStamp: OptionText.toggle(stampsDate)
         case .settings: ""
         }
     }
@@ -162,6 +168,8 @@ extension CameraModel {
         case .audio: Task { await toggleAudio() }
         case .histogram: settings.showsHistogram.toggle()
         case .grid: settings.showsGrid.toggle()
+        case .level: settings.showsLevel.toggle()
+        case .dateStamp: if store.isPro { settings.stampsDate.toggle() } else { presentPaywall(.feature(.dateStamp)) }
         default: break
         }
     }

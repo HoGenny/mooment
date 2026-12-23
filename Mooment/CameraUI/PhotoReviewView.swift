@@ -5,6 +5,7 @@ import SwiftUI
 struct PhotoReviewView: View {
     @Environment(CameraModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isLockedCamera) private var isLockedCamera
     @State private var selection: CapturedItem.ID?
 
     var body: some View {
@@ -30,7 +31,7 @@ struct PhotoReviewView: View {
                         .foregroundStyle(current?.isSaved == false ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    if let current { ShareLink(item: current.url) }
+                    if let current, !isLockedCamera { ShareLink(item: current.url) }
                 }
             }
         }

@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* GoogleMobileAds */; };
+		A10000000000000000000004 /* MoomentCapture.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* MoomentCapture.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000005 /* MoomentWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* MoomentWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -18,17 +20,96 @@
 			remoteGlobalIDString = A10000000000000000000050;
 			remoteInfo = Mooment;
 		};
+		A10000000000000000000012 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000040 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000052;
+			remoteInfo = MoomentCapture;
+		};
+		A10000000000000000000013 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000040 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000053;
+			remoteInfo = MoomentWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1000000000000000000006A /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				A10000000000000000000004 /* MoomentCapture.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000006B /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A10000000000000000000005 /* MoomentWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000020 /* Mooment.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Mooment.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000021 /* MoomentTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoomentTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000022 /* MoomentCapture.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = MoomentCapture.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000023 /* MoomentWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MoomentWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A10000000000000000000038 /* Exceptions for "Mooment" folder in "MoomentCapture" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				App/AppActivity.swift,
+				App/AppSheets.swift,
+				App/LockedCaptures.swift,
+				App/MoomentApp.swift,
+				Monetization/GoogleRewardedAds.swift,
+				Monetization/PaywallView.swift,
+				PrivacyInfo.xcprivacy,
+				Settings/LockScreenGuide.swift,
+				Settings/OnboardingView.swift,
+				Settings/SettingsView.swift,
+			);
+			target = A10000000000000000000052 /* MoomentCapture */;
+		};
+		A10000000000000000000039 /* Exceptions for "Mooment" folder in "MoomentWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				App/CameraIntents.swift,
+				InfoPlist.xcstrings,
+				Localizable.xcstrings,
+			);
+			target = A10000000000000000000053 /* MoomentWidgets */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A10000000000000000000030 /* Mooment */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Mooment; sourceTree = "<group>"; };
+		A10000000000000000000030 /* Mooment */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000038 /* Exceptions for "Mooment" folder in "MoomentCapture" target */,
+				A10000000000000000000039 /* Exceptions for "Mooment" folder in "MoomentWidgets" target */,
+			);
+			path = Mooment;
+			sourceTree = "<group>";
+		};
 		A10000000000000000000031 /* MoomentTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = MoomentTests; sourceTree = "<group>"; };
 		A10000000000000000000032 /* Config */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Config; sourceTree = "<group>"; };
+		A10000000000000000000033 /* MoomentCapture */ = {isa = PBXFileSystemSynchronizedRootGroup; path = MoomentCapture; sourceTree = "<group>"; };
+		A10000000000000000000034 /* MoomentWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = MoomentWidgets; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -47,6 +128,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000066 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000069 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -55,6 +150,8 @@
 			children = (
 				A10000000000000000000030 /* Mooment */,
 				A10000000000000000000031 /* MoomentTests */,
+				A10000000000000000000033 /* MoomentCapture */,
+				A10000000000000000000034 /* MoomentWidgets */,
 				A10000000000000000000032 /* Config */,
 				A10000000000000000000071 /* Products */,
 			);
@@ -65,6 +162,8 @@
 			children = (
 				A10000000000000000000020 /* Mooment.app */,
 				A10000000000000000000021 /* MoomentTests.xctest */,
+				A10000000000000000000022 /* MoomentCapture.appex */,
+				A10000000000000000000023 /* MoomentWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -79,10 +178,14 @@
 				A10000000000000000000062 /* Sources */,
 				A10000000000000000000060 /* Frameworks */,
 				A10000000000000000000063 /* Resources */,
+				A1000000000000000000006A /* Embed ExtensionKit Extensions */,
+				A1000000000000000000006B /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A10000000000000000000014 /* PBXTargetDependency */,
+				A10000000000000000000015 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000030 /* Mooment */,
@@ -116,6 +219,47 @@
 			productReference = A10000000000000000000021 /* MoomentTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		A10000000000000000000052 /* MoomentCapture */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000093 /* Build configuration list for PBXNativeTarget "MoomentCapture" */;
+			buildPhases = (
+				A10000000000000000000068 /* Sources */,
+				A10000000000000000000066 /* Frameworks */,
+				A10000000000000000000067 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000030 /* Mooment */,
+				A10000000000000000000033 /* MoomentCapture */,
+			);
+			name = MoomentCapture;
+			productName = MoomentCapture;
+			productReference = A10000000000000000000022 /* MoomentCapture.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
+		A10000000000000000000053 /* MoomentWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000094 /* Build configuration list for PBXNativeTarget "MoomentWidgets" */;
+			buildPhases = (
+				A1000000000000000000006D /* Sources */,
+				A10000000000000000000069 /* Frameworks */,
+				A1000000000000000000006C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000034 /* MoomentWidgets */,
+			);
+			name = MoomentWidgets;
+			productName = MoomentWidgets;
+			productReference = A10000000000000000000023 /* MoomentWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -132,6 +276,12 @@
 					A10000000000000000000051 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = A10000000000000000000050;
+					};
+					A10000000000000000000052 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					A10000000000000000000053 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -155,6 +305,8 @@
 			targets = (
 				A10000000000000000000050 /* Mooment */,
 				A10000000000000000000051 /* MoomentTests */,
+				A10000000000000000000052 /* MoomentCapture */,
+				A10000000000000000000053 /* MoomentWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -168,6 +320,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000065 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000067 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000006C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -191,6 +357,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000068 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000006D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -198,6 +378,16 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000050 /* Mooment */;
 			targetProxy = A10000000000000000000010 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000014 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000052 /* MoomentCapture */;
+			targetProxy = A10000000000000000000012 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000015 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000053 /* MoomentWidgets */;
+			targetProxy = A10000000000000000000013 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -316,6 +506,100 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000086 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3MLQ95NQCZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Capture-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mooment.app.capture;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A10000000000000000000087 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3MLQ95NQCZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Capture-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mooment.app.capture;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A10000000000000000000088 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3MLQ95NQCZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mooment.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A10000000000000000000089 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3MLQ95NQCZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mooment.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -342,6 +626,24 @@
 			buildConfigurations = (
 				A10000000000000000000084 /* Debug */,
 				A10000000000000000000085 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000093 /* Build configuration list for PBXNativeTarget "MoomentCapture" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000086 /* Debug */,
+				A10000000000000000000087 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000094 /* Build configuration list for PBXNativeTarget "MoomentWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000088 /* Debug */,
+				A10000000000000000000089 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

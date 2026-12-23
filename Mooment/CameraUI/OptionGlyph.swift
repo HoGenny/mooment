@@ -45,6 +45,8 @@ struct OptionGlyph: View {
                 .stroke(style: StrokeStyle(lineWidth: size * 0.065, lineCap: .round, lineJoin: .round))
                 .frame(width: size * 1.12, height: size * 0.78)
         case .grid: symbol("grid")
+        case .level: symbol("level")
+        case .dateStamp: symbol("calendar")
         case .settings: symbol("gearshape")
         }
     }

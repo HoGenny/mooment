@@ -14,7 +14,7 @@ struct CameraModelTests {
     init() {
         model = CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
-            store: Store(defaults: freshDefaults()), ads: ads, library: library, authorize: { _ in true }
+            store: Store(defaults: freshDefaults()), ads: ads, library: library, host: FakeHost(), authorize: { _ in true }
         )
     }
 
@@ -89,7 +89,7 @@ struct CameraModelTests {
         #expect(await waitUntil { await library.isWaiting })
         await model.setMode(.video)
         #expect(model.mode == .photo)
-        model.cancelCountdown()
+        model.cancelPendingShots()
         await library.release()
         try? await Task.sleep(for: .milliseconds(100))
         #expect(model.captureCount == 0)
@@ -103,7 +103,7 @@ struct CameraModelTests {
     @Test func keepsTheOnlyCopyWhenSavingFails() async throws {
         let model = CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
-            store: Store(defaults: freshDefaults()), ads: ads, library: library,
+            store: Store(defaults: freshDefaults()), ads: ads, library: library, host: FakeHost(),
             reviewStorageLimit: 1, reviewFolder: .temporaryDirectory.appending(path: UUID().uuidString),
             authorize: { _ in true }
         )
@@ -258,7 +258,7 @@ struct CameraModelTests {
     @Test func deletesOldCopiesButNotWhileReviewing() async throws {
         let model = CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
-            store: Store(defaults: freshDefaults()), ads: ads, library: library,
+            store: Store(defaults: freshDefaults()), ads: ads, library: library, host: FakeHost(),
             reviewStorageLimit: 1, reviewFolder: .temporaryDirectory.appending(path: UUID().uuidString),
             authorize: { _ in true }
         )

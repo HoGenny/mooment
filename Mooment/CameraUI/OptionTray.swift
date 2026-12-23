@@ -207,7 +207,7 @@ struct OptionTray: View {
                 model.setControls { $0.temperature = preset.temperature }
             }
         }
-        case .light, .audio, .histogram, .grid: [false, true].map(OptionText.toggle).map { value in
+        case .light, .audio, .histogram, .grid, .level, .dateStamp: [false, true].map(OptionText.toggle).map { value in
             let isSelected = model.valueLabel(selection) == value
             return .init(id: value, isSelected: isSelected) { if !isSelected { model.toggle(selection) } }
         }

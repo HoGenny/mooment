@@ -4,22 +4,27 @@ struct PaywallView: View {
     @Environment(CameraModel.self) private var model
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var textSize
+    let reason: CameraModel.PaywallReason
     @State private var message: LocalizedStringKey?
+    @State private var contentHeight: CGFloat = 600
+    @ScaledMetric private var symbolWidth: CGFloat = 26
 
     var body: some View {
-        // 글자를 크게 쓰면 창보다 길어진다. 가격과 조건이 잘리지 않게 넘겨 볼 수 있게 한다.
-        ViewThatFits(in: .vertical) {
+        // 창 높이를 내용에 맞춘다. 글자를 크게 써서 화면보다 길어지면 넘겨 볼 수 있다.
+        ScrollView {
             content
-            ScrollView { content }
+                .padding(.horizontal, 20)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
         }
-        .padding(.horizontal, 20)
-        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.height(isVideoLimit ? 350 : 410)])
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(contentHeight)])
         .presentationDragIndicator(.visible)
+        // 카메라 화면이 비치면 작은 글씨가 잘 보이지 않는다.
+        .presentationBackground(Color(.secondarySystemBackground))
         .interactiveDismissDisabled(model.isShowingAd)
         .task { await store.loadProduct() }
         // 기다리던 결제가 승인되면 닫는다. 광고가 떠 있을 때 닫으면 광고가 끝난 것을 알 수 없다.
-        .onChange(of: store.isAdFree) { _, isAdFree in if isAdFree, !model.isShowingAd { dismiss() } }
+        .onChange(of: store.isPro) { _, isPro in if isPro, !model.isShowingAd { dismiss() } }
     }
 
     private var content: some View {
@@ -39,7 +44,7 @@ struct PaywallView: View {
                 .foregroundStyle(.secondary)
                 .padding(.top, 6)
 
-            Spacer(minLength: 20)
+            features.padding(.vertical, 24)
 
             if let message {
                 Text(message)
@@ -54,7 +59,7 @@ struct PaywallView: View {
                     VStack(spacing: 2) {
                         Text(buyTitle)
                             .font(.headline)
-                        Text("한 번만 결제하면 하루 제한과 비디오 길이 제한도 없어져요").font(.caption)
+                        Text("한 번만 결제하면 계속 쓸 수 있어요").font(.caption)
                     }
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.black)
@@ -62,8 +67,8 @@ struct PaywallView: View {
                     .frame(maxWidth: .infinity, minHeight: 58)
                     .background(Color.brand, in: .rect(cornerRadius: 18))
                 }
-                // 광고는 장수만 늘려 준다. 비디오 길이 때문에 열렸을 때 보여 주면 오해한다.
-                if !isVideoLimit { adButton }
+                // 광고는 장수만 늘려 준다. 다른 까닭으로 열렸을 때 보여 주면 오해한다.
+                if reason == .quota { adButton }
             }
             .buttonStyle(.plain)
             .disabled(store.isWorking || model.isShowingAd)
@@ -78,6 +83,26 @@ struct PaywallView: View {
             .foregroundStyle(.secondary)
             .padding(.vertical, 2)
         }
+    }
+
+    private var features: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(ProFeature.allCases) { feature in
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    Image(systemName: feature.symbol)
+                        .foregroundStyle(Color.brand)
+                        .frame(width: symbolWidth)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(feature.title).font(.subheadline.weight(.semibold))
+                        Text(feature.detail).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 6)
     }
 
     /// 글자는 작아도 누르는 자리는 넉넉하게 둔다.
@@ -98,22 +123,27 @@ struct PaywallView: View {
     }
 
     private var buyTitle: LocalizedStringKey {
-        guard let product = store.product else { return "광고 없이 계속 찍기" }
-        return "\(product.displayPrice)으로 광고 없이 계속 찍기"
-    }
-
-    private var isVideoLimit: Bool { model.paywallReason == .videoLimit }
-
-    private var subtitle: LocalizedStringKey {
-        isVideoLimit
-            ? "찍은 비디오는 사진 앱에 저장했어요."
-            : "매일 \(AppConfig.freeShotsPerDay)장이 자정에 다시 채워져요.\n비디오는 하나를 한 장으로 세요."
+        guard let product = store.product else { return "Pro 구입하기" }
+        return "\(product.displayPrice)으로 Pro 구입하기"
     }
 
     private var title: LocalizedStringKey {
-        if isVideoLimit { return "무료 비디오는 \(Int(AppConfig.freeVideoSeconds / 60))분까지예요" }
-        let remaining = model.quota.remaining
-        return remaining > 0 ? "오늘 \(remaining)장 더 찍을 수 있어요" : "오늘 무료 촬영을 다 썼어요"
+        switch reason {
+        case .overview: "무먼트 Pro"
+        case .feature(let feature): feature.title
+        case .videoLimit: "무료 비디오는 \(Int(AppConfig.freeVideoSeconds / 60))분까지예요"
+        case .quota:
+            model.quota.remaining > 0 ? "오늘 \(model.quota.remaining)장 더 찍을 수 있어요" : "오늘 무료 촬영을 다 썼어요"
+        }
+    }
+
+    private var subtitle: LocalizedStringKey {
+        switch reason {
+        case .overview: "더 빠르고 자유롭게 찍어요."
+        case .feature: "Pro를 구입하면 쓸 수 있어요."
+        case .videoLimit: "찍은 비디오는 사진 앱에 저장했어요."
+        case .quota: "매일 \(AppConfig.freeShotsPerDay)장이 자정에 다시 채워져요.\n비디오는 하나를 한 장으로 세요."
+        }
     }
 
     private func buy() async {

@@ -10,18 +10,18 @@
       "internalID" : "7B1D2F60",
       "localizations" : [
         {
-          "description" : "광고 없이 하루 제한 없이 촬영해요.",
-          "displayName" : "광고 제거",
+          "description" : "제한 없이 찍고 잠금화면, 연속 촬영까지 써요.",
+          "displayName" : "무먼트 Pro",
           "locale" : "ko"
         },
         {
-          "description" : "広告も1日の枚数制限もなく撮影できます。",
-          "displayName" : "広告非表示",
+          "description" : "制限なく撮影でき、ロック画面や連写も使えます。",
+          "displayName" : "mooment Pro",
           "locale" : "ja"
         }
       ],
       "productID" : "com.mooment.app.removeads",
-      "referenceName" : "Remove Ads",
+      "referenceName" : "Mooment Pro",
       "type" : "NonConsumable"
     }
   ],

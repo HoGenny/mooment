@@ -7,7 +7,13 @@ struct ShutterButton: View {
     /// 타이머가 세는 중이거나 녹화 중이라, 누르면 멈춘다.
     let isStopping: Bool
     let isEnabled: Bool
+    /// 연속 촬영으로 찍은 장수.
+    var burstCount: Int?
     var rotation: Double = 0
+    /// 누르기 시작하면 `true`, 떼거나 벗어나면 `false`.
+    var onPress: (Bool) -> Void = { _ in }
+    /// VoiceOver로 눌렀을 때. 누르기 시작했다는 신호 없이 바로 온다.
+    var onAccessibilityPress: () -> Void = {}
     let action: () -> Void
 
     var body: some View {
@@ -17,21 +23,31 @@ struct ShutterButton: View {
                 .fill(mode == .video ? Color(red: 1, green: 0.23, blue: 0.19) : .brand)
                 .frame(width: side, height: side)
                 .overlay {
-                    Capsule()
-                        .fill(mode == .video ? .white : Color(white: 0.08))
-                        .frame(width: 22, height: 5)
-                        .rotationEffect(.degrees(rotation))
-                        .opacity(isStopping ? 0 : 1)
+                    Group {
+                        if let burstCount {
+                            Text(burstCount, format: .number)
+                                .font(.system(size: 22, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(Color(white: 0.08))
+                                .contentTransition(.numericText())
+                        } else {
+                            Capsule()
+                                .fill(mode == .video ? .white : Color(white: 0.08))
+                                .frame(width: 22, height: 5)
+                                .opacity(isStopping ? 0 : 1)
+                        }
+                    }
+                    .rotationEffect(.degrees(rotation))
                 }
                 .frame(width: 60, height: 60)
         }
-        .buttonStyle(ShutterStyle())
+        .buttonStyle(ShutterStyle(onPress: onPress))
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.4)
         .animation(.snappy(duration: 0.25), value: isStopping)
         .animation(.easeInOut(duration: 0.2), value: mode)
         .animation(.snappy, value: rotation)
         .accessibilityLabel(label)
+        .accessibilityAction(.default, onAccessibilityPress)
     }
 
     private var label: String {
@@ -44,6 +60,8 @@ struct ShutterButton: View {
     }
 
     private struct ShutterStyle: ButtonStyle {
+        let onPress: (Bool) -> Void
+
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .scaleEffect(configuration.isPressed ? 0.88 : 1)
@@ -54,6 +72,7 @@ struct ShutterButton: View {
                     Circle().strokeBorder(.white, lineWidth: 4)
                 }
                 .contentShape(.circle)
+                .onChange(of: configuration.isPressed) { _, isPressed in onPress(isPressed) }
         }
     }
 }

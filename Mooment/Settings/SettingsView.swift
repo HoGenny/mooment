@@ -6,25 +6,29 @@ struct SettingsView: View {
     @Environment(CameraModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var message: LocalizedStringKey?
+    @State private var showsPro = false
 
     var body: some View {
         @Bindable var settings = settings
         NavigationStack {
             Form {
                 Section {
-                    if store.isAdFree {
-                        Label("광고 없이 무제한으로 쓰고 있어요", systemImage: "checkmark.seal.fill")
+                    if store.isPro {
+                        Label("무먼트 Pro를 쓰고 있어요", systemImage: "checkmark.seal.fill")
                     } else {
                         LabeledContent("오늘 남은 촬영", value: String(localized: "\(model.quota.remaining)장"))
-                        Button { Task { await buy() } } label: {
-                            LabeledContent("광고 제거", value: store.product?.displayPrice ?? "")
+                        Button { showsPro = true } label: {
+                            LabeledContent("무먼트 Pro", value: store.product?.displayPrice ?? "")
                         }
                         Button("구입 복원") { Task { await restore() } }
                     }
                 } footer: {
-                    if let message { Text(message) }
+                    // 그사이 Pro가 됐으면 복원하지 못했다는 안내를 거둔다.
+                    if let message, !store.isPro { Text(message) }
                 }
                 .disabled(store.isWorking)
+
+                Section { NavigationLink("잠금화면에서 열기") { LockScreenGuide() } }
 
                 Section {
                     Picker("사진 포맷", selection: $settings.format) {
@@ -59,14 +63,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { dismiss() } } }
             .task { await store.loadProduct() }
-        }
-    }
-
-    private func buy() async {
-        message = switch await store.purchase() {
-        case .purchased, .cancelled: nil
-        case .pending: "결제 승인을 기다리고 있어요."
-        case .failed: "결제하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요."
+            .sheet(isPresented: $showsPro) { PaywallView(reason: .overview) }
         }
     }
 

@@ -11,16 +11,6 @@
         }
       }
     },
-    "%@으로 광고 없이 계속 찍기" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@の買い切りで広告を非表示に"
-          }
-        }
-      }
-    },
     "%lld장" : {
       "localizations" : {
         "ja" : {
@@ -84,16 +74,6 @@
         }
       }
     },
-    "결제 승인을 기다리고 있어요." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "購入の承認を待っています。"
-          }
-        }
-      }
-    },
     "결제 승인을 기다리고 있어요. 승인되면 자동으로 적용돼요." : {
       "localizations" : {
         "ja" : {
@@ -130,36 +110,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "広告を見てあと%lld枚撮る"
-          }
-        }
-      }
-    },
-    "광고 없이 계속 찍기" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "買い切りで広告を非表示に"
-          }
-        }
-      }
-    },
-    "광고 없이 무제한으로 쓰고 있어요" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "広告なし・無制限で利用中です"
-          }
-        }
-      }
-    },
-    "광고 제거" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "広告を非表示にする"
           }
         }
       }
@@ -1004,16 +954,6 @@
         }
       }
     },
-    "한 번만 결제하면 하루 제한과 비디오 길이 제한도 없어져요" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1日の枚数とビデオの長さの制限もなくなります"
-          }
-        }
-      }
-    },
     "형광등" : {
       "localizations" : {
         "ja" : {
@@ -1160,6 +1100,386 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "空き容量を確保してアプリに戻ると、もう一度保存します。アプリを終了するまでは、左下の小さな写真をタップして共有することもできます。"
+          }
+        }
+      }
+    },
+    "%@으로 Pro 구입하기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でProを購入"
+          }
+        }
+      }
+    },
+    "Pro 구입하기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proを購入"
+          }
+        }
+      }
+    },
+    "Pro를 구입하면 쓸 수 있어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proを購入すると使えます。"
+          }
+        }
+      }
+    },
+    "광고도 제한도 없이" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "広告も制限もなし"
+          }
+        }
+      }
+    },
+    "날짜" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日付"
+          }
+        }
+      }
+    },
+    "날짜 스탬프" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日付スタンプ"
+          }
+        }
+      }
+    },
+    "더 빠르고 자유롭게 찍어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もっと速く、もっと自由に撮れます。"
+          }
+        }
+      }
+    },
+    "동작 버튼" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクションボタン"
+          }
+        }
+      }
+    },
+    "무먼트 Pro" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mooment Pro"
+          }
+        }
+      }
+    },
+    "무먼트 Pro를 쓰고 있어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mooment Proを利用中です"
+          }
+        }
+      }
+    },
+    "사진은 몇 장이든, 비디오는 길이 상관없이 찍어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真は何枚でも、ビデオは長さを気にせず撮れます。"
+          }
+        }
+      }
+    },
+    "셔터를 누르고 있으면 계속 찍어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シャッターを押しているあいだ撮り続けます。"
+          }
+        }
+      }
+    },
+    "소리 없이 찍는 카메라를 열어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音を鳴らさずに撮れるカメラを開きます。"
+          }
+        }
+      }
+    },
+    "수평계" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水準器"
+          }
+        }
+      }
+    },
+    "아래쪽 카메라 버튼의 빼기를 누르고, 빈자리의 더하기를 눌러요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下にあるカメラボタンの「−」をタップし、空いた場所の「＋」をタップします。"
+          }
+        }
+      }
+    },
+    "아이폰의 설정에서 ‘동작 버튼’을 열어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneの設定で「アクションボタン」を開きます。"
+          }
+        }
+      }
+    },
+    "연속 촬영" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連写"
+          }
+        }
+      }
+    },
+    "잠금 풀고 찍기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックを解除して撮影"
+          }
+        }
+      }
+    },
+    "잠금을 풀지 않아도 카메라가 열려요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックを解除しなくてもカメラが開きます。"
+          }
+        }
+      }
+    },
+    "잠금화면" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面"
+          }
+        }
+      }
+    },
+    "잠금화면에서 바로 찍기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面からすぐ撮影"
+          }
+        }
+      }
+    },
+    "잠금화면에서 열기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面から開く"
+          }
+        }
+      }
+    },
+    "잠금화면을 길게 누르고 ‘사용자화’를 눌러요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面を長押しして「カスタマイズ」をタップします。"
+          }
+        }
+      }
+    },
+    "저장 공간을 비우고 무먼트 앱을 열면 다시 저장해요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空き容量を増やしてmoomentアプリを開くと、もう一度保存します。"
+          }
+        }
+      }
+    },
+    "제어 센터" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コントロールセンター"
+          }
+        }
+      }
+    },
+    "제어 센터를 열고 왼쪽 위의 더하기를 눌러요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コントロールセンターを開き、左上の「＋」をタップします。"
+          }
+        }
+      }
+    },
+    "필름 카메라처럼 사진에 날짜를 넣어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルムカメラのように写真に日付を入れます。"
+          }
+        }
+      }
+    },
+    "한 번만 결제하면 계속 쓸 수 있어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一度の購入でずっと使えます"
+          }
+        }
+      }
+    },
+    "‘무먼트’를 찾아 버튼을 골라요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「mooment」を探してボタンを選びます。"
+          }
+        }
+      }
+    },
+    "‘제어 항목 추가’에서 ‘무먼트’를 찾아 버튼을 골라요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「コントロールを追加」で「mooment」を探してボタンを選びます。"
+          }
+        }
+      }
+    },
+    "‘제어 항목’으로 넘기고 ‘무먼트’를 찾아 버튼을 골라요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「コントロール」まで横にスワイプし、「mooment」を探してボタンを選びます。"
+          }
+        }
+      }
+    },
+    "‘카메라 열기’는 잠금을 풀고 앱을 열어요. ‘바로 찍기’는 잠금을 풀지 않고 찍는 Pro 기능이에요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「カメラを開く」はロックを解除してアプリを開きます。「すぐに撮影」はロックを解除せずに撮影できるProの機能です。"
+          }
+        }
+      }
+    },
+    "카메라 열기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カメラを開く"
+          }
+        }
+      }
+    },
+    "바로 찍기" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すぐに撮影"
+          }
+        }
+      }
+    },
+    "화면" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面"
+          }
+        }
+      }
+    },
+    "카메라" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カメラ"
+          }
+        }
+      }
+    },
+    "잠금화면에서 소리 없이 찍는 카메라를 열어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面から、音を鳴らさずに撮れるカメラを開きます。"
+          }
+        }
+      }
+    },
+    "‘바로 찍기’를 놓으면 잠금을 풀지 않고 찍을 수 있어요. 먼저 앱에서 사진을 한 장 찍어 권한을 허용해 주세요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「すぐに撮影」を置くと、ロックを解除せずに撮影できます。先にアプリで写真を1枚撮り、アクセスを許可してください。"
           }
         }
       }

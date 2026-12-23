@@ -5,12 +5,11 @@ struct CameraView: View {
     @Environment(CameraModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.isLockedCamera) private var isLockedCamera
     /// 옵션 창에서 고른 항목. `nil`이면 창이 닫혀 있다.
     @State private var openOption: CameraOption?
     /// 다시 열 때 마지막에 쓰던 항목에서 시작한다.
     @State private var lastOption = CameraOption.timer
-    @State private var showsSettings = false
-    @State private var showsReview = false
     @State private var showsCapturedBadge = false
 
     var body: some View {
@@ -40,7 +39,7 @@ struct CameraView: View {
             }
             .frame(width: layout.size.width, height: layout.size.height)
             // 이 뷰 바깥은 터치가 닿지 않는다. 화면 맨 위와 맨 아래의 버튼까지 덮도록 전체 크기에 붙인다.
-            .modifier(HardwareShutter(isEnabled: acceptsHardwareShutter) { model.pressShutter() })
+            .modifier(CaptureButtons(isEnabled: acceptsHardwareShutter, onPress: handleHardwareShutter))
             .ignoresSafeArea()
         }
         .background(.black)
@@ -64,23 +63,21 @@ struct CameraView: View {
             case .active: Task { await model.activate() }
             case .background: model.deactivate()
             // 알림 센터나 앱 전환 화면이 카메라를 가린 채로 찍히지 않게 한다.
-            case .inactive: model.cancelCountdown()
+            case .inactive: model.cancelPendingShots()
             default: break
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             model.quota.refresh()
         }
-        .sheet(isPresented: $model.isPaywallPresented) { PaywallView() }
-        .sheet(isPresented: $showsSettings, onDismiss: { Task { await model.resumePreview() } }) { SettingsView() }
-        .fullScreenCover(isPresented: $showsReview, onDismiss: { Task { await model.resumePreview() } }) {
+        .fullScreenCover(isPresented: $model.isReviewPresented, onDismiss: { Task { await model.resumePreview() } }) {
             PhotoReviewView().onAppear { model.pausePreview() }
         }
         .alert(item: $model.notice) { notice in alert(for: notice) }
     }
 
     private func viewfinder(_ layout: CameraLayout) -> some View {
-        Viewfinder(onSwipe: handleSwipe)
+        Viewfinder(controlsInset: max(0, layout.preview.maxY - (layout.shutterRow - 44)), onSwipe: handleSwipe)
             .overlay(alignment: .top) {
                 if showsCapturedBadge {
                     CapturedBadge()
@@ -146,8 +143,8 @@ struct CameraView: View {
     }
 
     private func openSettings() {
-        model.cancelCountdown()
-        showsSettings = true
+        model.cancelPendingShots()
+        model.isSettingsPresented = true
     }
 
     // MARK: 위쪽
@@ -169,7 +166,7 @@ struct CameraView: View {
                             .accessibilityLabel("소리 없이 녹화 중")
                     }
                     Spacer()
-                    if !model.store.isAdFree { RecordingLimit(start: model.recordingStartedAt) }
+                    if !model.store.isPro { RecordingLimit(start: model.recordingStartedAt) }
                 }
                 .padding(.leading, 8).padding(.trailing, 18)
             } else {
@@ -200,7 +197,7 @@ struct CameraView: View {
     }
 
     @ViewBuilder private var quotaLabel: some View {
-        if !model.store.isAdFree {
+        if !model.store.isPro {
             let remaining = model.quota.remaining
             Button { model.presentPaywall(.quota) } label: {
                 Text("\(remaining)장 남음")
@@ -220,7 +217,8 @@ struct CameraView: View {
     private func flashCapturedBadge() async {
         guard model.captureCount > 0 else { return }
         withAnimation(.snappy(duration: 0.15)) { showsCapturedBadge = true }
-        AccessibilityNotification.Announcement(String(localized: "촬영됨")).post()
+        // 연속 촬영에서는 첫 장만 읽는다. 장마다 읽으면 말이 밀린다.
+        if model.burstCount ?? 1 <= 1 { AccessibilityNotification.Announcement(String(localized: "촬영됨")).post() }
         try? await Task.sleep(for: .seconds(1))
         if !Task.isCancelled { withAnimation { showsCapturedBadge = false } }
     }
@@ -233,8 +231,12 @@ struct CameraView: View {
                 mode: model.mode,
                 isStopping: model.countdown != nil || model.isRecording,
                 isEnabled: model.status == .running,
-                rotation: model.iconRotation
-            ) { model.pressShutter() }
+                burstCount: model.burstCount,
+                rotation: model.iconRotation,
+                onPress: { $0 ? model.holdShutter() : model.endHold() },
+                onAccessibilityPress: { model.pressShutter() },
+                action: { model.releaseShutter() }
+            )
             if !model.isRecording {
                 HStack {
                     if model.macro != .unavailable {
@@ -267,7 +269,7 @@ struct CameraView: View {
     }
 
     private var thumbnail: some View {
-        Button { showsReview = true } label: {
+        Button { model.isReviewPresented = true } label: {
             ZStack {
                 if let item = model.items.first {
                     Image(uiImage: item.thumbnail)
@@ -311,7 +313,9 @@ struct CameraView: View {
         case .keptUnsaved:
             Alert(
                 title: Text("사진 앱에 저장하지 못했어요"),
-                message: Text("저장 공간을 비우고 앱으로 돌아오면 다시 저장해요. 앱을 끄기 전까지는 왼쪽 아래의 작은 사진을 눌러 공유할 수도 있어요.")
+                message: isLockedCamera
+                    ? Text("저장 공간을 비우고 무먼트 앱을 열면 다시 저장해요.")
+                    : Text("저장 공간을 비우고 앱으로 돌아오면 다시 저장해요. 앱을 끄기 전까지는 왼쪽 아래의 작은 사진을 눌러 공유할 수도 있어요.")
             )
         case .captureFailed:
             Alert(title: Text("사진을 찍지 못했어요"), message: Text("잠시 뒤 다시 찍어 주세요."))
@@ -332,8 +336,17 @@ struct CameraView: View {
         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
 
+    private func handleHardwareShutter(_ phase: AVCaptureEventPhase) {
+        switch phase {
+        case .began: model.holdShutter(with: .button)
+        case .ended: model.releaseShutter(with: .button)
+        case .cancelled: model.endHold(with: .button)
+        @unknown default: model.endHold(with: .button)
+        }
+    }
+
     private var acceptsHardwareShutter: Bool {
-        model.status == .running && !model.isPaywallPresented && !showsSettings && !showsReview && !model.isShowingAd
+        model.status == .running && !model.isPaywallPresented && !model.isSettingsPresented && !model.isReviewPresented && !model.isShowingAd
             // 녹화를 멈추는 것은 알림창이 떠 있어도 되어야 한다.
             && (model.notice == nil || model.isRecording)
     }
@@ -349,21 +362,17 @@ private struct CapturedBadge: View {
     }
 }
 
-/// 음량 버튼·카메라 컨트롤로 촬영한다.
-private struct HardwareShutter: ViewModifier {
-    let isEnabled: Bool
-    let action: () -> Void
+/// 음량 버튼, 카메라 컨트롤, AirPods를 누른 것을 받는다.
+struct CaptureButtons: ViewModifier {
+    var isEnabled = true
+    let onPress: (AVCaptureEventPhase) -> Void
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             // iOS 26부터 시스템이 촬영음을 대신 낼 수 있어서 함께 끈다.
-            content.onCameraCaptureEvent(isEnabled: isEnabled, defaultSoundDisabled: true) { event in
-                if event.phase == .ended { action() }
-            }
+            content.onCameraCaptureEvent(isEnabled: isEnabled, defaultSoundDisabled: true) { onPress($0.phase) }
         } else {
-            content.onCameraCaptureEvent(isEnabled: isEnabled) { event in
-                if event.phase == .ended { action() }
-            }
+            content.onCameraCaptureEvent(isEnabled: isEnabled) { onPress($0.phase) }
         }
     }
 }

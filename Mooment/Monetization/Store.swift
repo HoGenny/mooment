@@ -8,7 +8,7 @@ final class Store {
     enum RestoreOutcome { case restored, nothingFound, cancelled, failed }
 
     private(set) var product: Product?
-    private(set) var isAdFree: Bool
+    private(set) var isPro: Bool
     private(set) var isWorking = false
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -21,7 +21,14 @@ final class Store {
         self.defaults = defaults
         self.sync = sync
         // 오프라인으로 켜도 구매한 사람에게 광고가 보이지 않도록 마지막 상태로 시작한다.
-        isAdFree = defaults.bool(forKey: Self.key)
+        isPro = defaults.bool(forKey: Self.key)
+    }
+
+    /// 잠금화면 카메라에서 쓴다. App Store에 물어볼 수 없어서 앱이 넘겨준 값을 그대로 믿는다.
+    init(isPro: Bool) {
+        defaults = .standard
+        sync = {}
+        self.isPro = isPro
     }
 
     func start() async {
@@ -52,7 +59,7 @@ final class Store {
             switch try await product.purchase() {
             case .success(.verified(let transaction)):
                 await transaction.finish()
-                setAdFree(true)
+                setPro(true)
                 return .purchased
             case .success(.unverified): return .failed
             case .pending: return .pending
@@ -78,7 +85,7 @@ final class Store {
             outcome = .failed
         }
         await refreshEntitlement()
-        return isAdFree ? .restored : outcome
+        return isPro ? .restored : outcome
     }
 
     func refreshEntitlement() async {
@@ -90,11 +97,11 @@ final class Store {
                 owned = true
             }
         }
-        setAdFree(owned)
+        setPro(owned)
     }
 
-    private func setAdFree(_ value: Bool) {
-        isAdFree = value
+    private func setPro(_ value: Bool) {
+        isPro = value
         defaults.set(value, forKey: Self.key)
     }
 }

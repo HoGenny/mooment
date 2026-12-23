@@ -4,7 +4,7 @@ import SwiftUI
 
 struct CapturedItem: Identifiable, Equatable {
     let id = UUID()
-    let url: URL
+    var url: URL
     let thumbnail: UIImage
     var isVideo = false
     /// 다시 보기용 사본의 크기.
@@ -30,7 +30,9 @@ final class CameraModel {
         var id: Self { self }
     }
 
-    enum PaywallReason { case quota, videoLimit }
+    enum ShutterInput { case touch, button }
+
+    enum PaywallReason: Equatable { case overview, quota, videoLimit, feature(ProFeature) }
 
     private(set) var status = Status.starting
     private(set) var mode = CaptureMode.photo
@@ -41,6 +43,8 @@ final class CameraModel {
     private(set) var controls = ManualControls()
     private(set) var focus: FocusMark?
     private(set) var countdown: Int?
+    /// 셔터를 누르고 있는 동안 찍은 장수. 연속 촬영 중이 아니면 `nil`이다.
+    private(set) var burstCount: Int?
     private(set) var isRecording = false
     /// 녹화가 실제로 시작된 시각. 화면의 녹화 시간이 이 값을 따라간다.
     private(set) var recordingStartedAt: Date?
@@ -56,8 +60,10 @@ final class CameraModel {
     private(set) var isShowingAd = false
     private(set) var paywallReason = PaywallReason.quota
     var isPaywallPresented = false
+    var isSettingsPresented = false
+    var isReviewPresented = false
     /// 알림창도 카메라를 가리므로 타이머를 멈춘다.
-    var notice: Notice? { didSet { if notice != nil { cancelCountdown() } } }
+    var notice: Notice? { didSet { if notice != nil { cancelPendingShots() } } }
 
     let settings: AppSettings
     let quota: ShotQuota
@@ -66,6 +72,7 @@ final class CameraModel {
     @ObservationIgnored private let engine: any CameraEngine
     @ObservationIgnored private let ads: any RewardedAds
     @ObservationIgnored private let library: any PhotoSaving
+    @ObservationIgnored private let host: any HostActivity
     @ObservationIgnored private let authorize: @MainActor (AVMediaType) async -> Bool
     @ObservationIgnored private var position = CameraPosition.back
     @ObservationIgnored private var canUseMicrophone = false
@@ -83,16 +90,32 @@ final class CameraModel {
     @ObservationIgnored private var isReviewing = false
     @ObservationIgnored private let reviewStorageLimit: Int
     @ObservationIgnored private let reviewFolder: URL
+    /// 사진 앱에 저장할 때까지 둘 곳. 잠금화면 카메라는 언제든 꺼지고 제 저장소도 지워져서, 앱이 이어받을 폴더에 먼저 둔다.
+    /// 앱에서는 `nil`이고 처음부터 `reviewFolder`에 둔다.
+    @ObservationIgnored private let unsavedFolder: URL?
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
+    @ObservationIgnored private var holdTask: Task<Void, Never>?
+    @ObservationIgnored private var burstTask: Task<Void, Never>?
+    /// 셔터를 누르고 있는 쪽. 화면의 셔터와 음량 버튼을 겹쳐 눌러도 먼저 누른 쪽만 따른다.
+    @ObservationIgnored private var holder: ShutterInput?
+    /// 겹쳐 눌러서 받지 않은 쪽. 손을 떼도 찍지 않고, 그다음에 누른 것부터 다시 받는다.
+    @ObservationIgnored private var ignoredInput: ShutterInput?
+    /// 이번에 누르고 있는 동안 찍힌 것이 있는지. 있으면 손을 뗄 때 한 장을 더 찍지 않는다.
+    @ObservationIgnored private var hasShotWhileHeld = false
     @ObservationIgnored private var eventTask: Task<Void, Never>?
-    @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
     private static let maxInFlight = 4
+    /// 이만큼 누르고 있으면 연속 촬영이다.
+    private static let holdDelay = Duration.milliseconds(400)
+    private static let burstInterval = Duration.milliseconds(200)
+    /// 한 번에 이어 찍는 최대 장수. 사본이 저장 공간을 채우지 않게 한다.
+    static let maxBurst = 100
 
     init(
         engine: any CameraEngine, settings: AppSettings, quota: ShotQuota,
-        store: Store, ads: any RewardedAds, library: any PhotoSaving,
+        store: Store, ads: any RewardedAds, library: any PhotoSaving, host: any HostActivity,
         reviewStorageLimit: Int = AppConfig.reviewStorageLimit,
         reviewFolder: URL = .temporaryDirectory.appending(path: "Captures"),
+        unsavedFolder: URL? = nil,
         authorize: @escaping @MainActor (AVMediaType) async -> Bool = CameraModel.systemAuthorization
     ) {
         self.engine = engine
@@ -101,8 +124,10 @@ final class CameraModel {
         self.store = store
         self.ads = ads
         self.library = library
+        self.host = host
         self.reviewStorageLimit = reviewStorageLimit
         self.reviewFolder = reviewFolder
+        self.unsavedFolder = unsavedFolder
         self.authorize = authorize
         try? FileManager.default.removeItem(at: reviewFolder)
         eventTask = Task { [weak self, events = engine.events] in
@@ -121,7 +146,8 @@ final class CameraModel {
     }
 
     var preview: PreviewSource { engine.preview }
-    var canShoot: Bool { store.isAdFree || quota.remaining > 0 }
+    var canShoot: Bool { store.isPro || quota.remaining > 0 }
+    var stampsDate: Bool { settings.stampsDate && store.isPro }
     var isRecordingAudio: Bool { settings.recordsAudio && canUseMicrophone }
     /// 비디오는 언제나 16:9로 보여 준다.
     var previewAspect: PhotoAspect { mode == .video ? .sixteenNine : settings.aspect }
@@ -144,7 +170,7 @@ final class CameraModel {
 
     func deactivate() {
         isActive = false
-        cancelCountdown()
+        cancelPendingShots()
         extendBackgroundTimeIfBusy()
         engine.stop()
     }
@@ -152,7 +178,7 @@ final class CameraModel {
     /// 찍은 사진을 보는 동안에는 카메라를 끈다.
     func pausePreview() {
         isReviewing = true
-        cancelCountdown()
+        cancelPendingShots()
         engine.stop()
     }
 
@@ -194,7 +220,7 @@ final class CameraModel {
     /// 통화 중에 사진 모드로 돌아가거나, 켜지지 않는 카메라에서 반대쪽으로 바꿀 수 있어야 하므로 멈춘 상태도 받는다.
     private var canReconfigure: Bool {
         [.running, .interrupted, .unavailable].contains(status)
-            && !isRecording && !isReconfiguring && !isPreparing && countdown == nil && grabbing == 0
+            && !isRecording && !isReconfiguring && !isPreparing && countdown == nil && burstTask == nil && grabbing == 0
     }
 
     func flipCamera() async {
@@ -235,14 +261,14 @@ final class CameraModel {
     private func handle(_ event: CameraEvent) {
         switch event {
         case .interrupted:
-            cancelCountdown()
+            cancelPendingShots()
             status = .interrupted
         case .resumed:
             guard isActive, !isReviewing, !isShowingAd else { return }
             // 켜기에 실패했다가 카메라가 스스로 살아났으면 렌즈 정보부터 다시 받는다.
             if lens == nil { Task { await startEngine() } } else { status = .running }
         case .failed:
-            cancelCountdown()
+            cancelPendingShots()
             status = .unavailable
         case .recordingStarted: if isRecording { recordingStartedAt = .now }
         case .macro(let state): macro = state
@@ -300,12 +326,53 @@ final class CameraModel {
 
     // MARK: 셔터
 
+    /// 화면의 셔터나 음량 버튼을 누르기 시작했을 때. 사진 모드에서 계속 누르고 있으면 연속 촬영이 된다.
+    func holdShutter(with input: ShutterInput = .touch) {
+        if let holder, holder != input { return ignoredInput = input }
+        holder = input
+        if ignoredInput == input { ignoredInput = nil }
+        hasShotWhileHeld = false
+        holdTask?.cancel()
+        guard canBurst else { return }
+        holdTask = Task {
+            try? await Task.sleep(for: Self.holdDelay)
+            // 카메라를 바꾸는 중이거나 저장이 밀렸으면 준비될 때까지 기다린다.
+            while !Task.isCancelled, canBurst, !isReadyToShoot { try? await Task.sleep(for: .milliseconds(50)) }
+            if !Task.isCancelled, canBurst { startBurst() }
+        }
+    }
+
+    /// 손을 떼었거나 누르다가 벗어났을 때.
+    func endHold(with input: ShutterInput = .touch) {
+        guard accepts(input) else { return }
+        holder = nil
+        holdTask?.cancel()
+        stopBurst()
+    }
+
+    /// 손을 떼어 촬영할 때.
+    func releaseShutter(with input: ShutterInput = .touch) {
+        if ignoredInput == input { return ignoredInput = nil }
+        guard accepts(input) else { return }
+        endHold(with: input)
+        if hasShotWhileHeld { hasShotWhileHeld = false } else { pressShutter() }
+    }
+
+    private func accepts(_ input: ShutterInput) -> Bool { ignoredInput != input && (holder == nil || holder == input) }
+
+    /// Pro가 아니거나 타이머를 켰으면 오래 눌러도 손을 뗄 때 한 장을 찍는다. 찍으려던 순간에 구입 창을 띄우지 않는다.
+    private var canBurst: Bool { store.isPro && mode == .photo && settings.timer == .off && countdown == nil }
+
+    /// 화면 전체가 하얗게 빛나는 동안에는 "촬영됨"이 보이지 않으므로 새로 찍지 않는다.
+    private var isReadyToShoot: Bool {
+        status == .running && !isShowingAd && !isReconfiguring && !isPreparing && !isScreenFlashing
+            && burstTask == nil && inFlight < Self.maxInFlight
+    }
+
     func pressShutter() {
-        if countdown != nil { return cancelCountdown() }
+        if countdown != nil { return cancelPendingShots() }
         if isRecording { return engine.stopRecording() }
-        // 화면 전체가 하얗게 빛나는 동안에는 "촬영됨"이 보이지 않으므로 새로 찍지 않는다.
-        guard status == .running, !isShowingAd, !isReconfiguring, !isPreparing, !isScreenFlashing,
-              inFlight < Self.maxInFlight else { return }
+        guard isReadyToShoot else { return }
         quota.refresh()
         guard canShoot else { return presentPaywall(.quota) }
         isPreparing = true
@@ -327,24 +394,66 @@ final class CameraModel {
         }
     }
 
+    /// 플래시는 쓰지 않는다. 저장이 밀리면 그만큼 천천히 찍는다.
+    private func startBurst() {
+        burstTask = Task {
+            let access = await library.requestAccess()
+            guard !Task.isCancelled else { return }
+            if access == .denied { notice = .photosDenied }
+            guard access == .granted else { return stopBurst() }
+            burstCount = 0
+            while !Task.isCancelled, status == .running, burstCount ?? 0 < Self.maxBurst {
+                // 한 자리는 비워 둔다. 연속 촬영이 끝나자마자 누른 한 장이 밀리지 않는다.
+                if inFlight < Self.maxInFlight - 1 {
+                    Task {
+                        // 차례가 오기 전에 손을 떼거나 카메라가 가려졌으면 찍지 않는다.
+                        guard burstCount != nil else { return }
+                        hasShotWhileHeld = true
+                        await capture(usesLight: false)
+                    }
+                }
+                try? await Task.sleep(for: Self.burstInterval)
+            }
+            if !Task.isCancelled { stopBurst() }
+        }
+    }
+
+    private func stopBurst() {
+        burstTask?.cancel()
+        burstTask = nil
+        burstCount = nil
+    }
+
     /// 다른 화면이 카메라를 가릴 때도 부른다. 안 보이는 곳에서 찍히면 안 된다.
-    func cancelCountdown() {
+    func cancelPendingShots() {
+        holder = nil
+        holdTask?.cancel()
+        stopBurst()
         guard countdown != nil || isPreparing else { return }
         countdownTask?.cancel()
         countdown = nil
     }
 
+    /// 잠금화면이나 제어 센터의 버튼으로 앱을 열었을 때. 시스템은 이렇게 열린 앱이 카메라를 바로 켜지 않으면 종료한다.
+    func showCamera() {
+        guard !isShowingAd else { return }
+        isPaywallPresented = false
+        isSettingsPresented = false
+        isReviewPresented = false
+        notice = nil
+    }
+
     func presentPaywall(_ reason: PaywallReason) {
-        cancelCountdown()
+        cancelPendingShots()
         paywallReason = reason
         isPaywallPresented = true
-        if reason == .quota, !store.isAdFree { ads.preload() }
+        if reason == .quota, !store.isPro { ads.preload() }
     }
 
     // MARK: 사진
 
-    func capture() async {
-        let isMetered = !store.isAdFree
+    func capture(usesLight: Bool = true) async {
+        let isMetered = !store.isPro
         if isMetered, !quota.consume() { return presentPaywall(.quota) }
         inFlight += 1
         defer {
@@ -355,15 +464,17 @@ final class CameraModel {
 
         var item: CapturedItem?
         do {
-            let frame = try await grabFrame()
+            let frame = try await grabFrame(usesLight: usesLight)
             captureCount += 1
-            let encoded = try await PhotoEncoder.encodeInBackground(frame, as: settings.format)
+            burstCount = burstCount.map { $0 + 1 }
+            let encoded = try await PhotoEncoder.encodeInBackground(frame, as: settings.format, stampsDate: stampsDate)
             let url = try newFile(extension: encoded.type.preferredFilenameExtension ?? "jpg")
             try encoded.data.write(to: url)
             let new = CapturedItem(url: url, thumbnail: encoded.thumbnail, bytes: encoded.data.count)
             item = new
             items.insert(new, at: 0)
             try await library.save(encoded.data, type: encoded.type)
+            markSaved(new)
         } catch {
             handleFailure(error, item: item, isMetered: isMetered, cameraNotice: .captureFailed)
         }
@@ -386,9 +497,15 @@ final class CameraModel {
 
     /// 저장 공간을 비우고 돌아오면 저장하지 못한 것을 다시 저장한다.
     private func retryUnsaved() async {
-        guard !isRetryingToSave else { return }
+        guard !isRetryingToSave, items.contains(where: { !$0.isSaved }) else { return }
         isRetryingToSave = true
-        defer { isRetryingToSave = false }
+        // 저장하는 중에 화면을 나가도 끝까지 마치게 한다. 도중에 멈추면 같은 사진이 두 번 저장될 수 있다.
+        inFlight += 1
+        defer {
+            isRetryingToSave = false
+            inFlight -= 1
+            endBackgroundTimeIfIdle()
+        }
         for item in items where !item.isSaved {
             do {
                 if item.isVideo {
@@ -397,22 +514,34 @@ final class CameraModel {
                     let type = UTType(filenameExtension: item.url.pathExtension) ?? .jpeg
                     try await library.save(Data(contentsOf: item.url), type: type)
                 }
-                if let index = items.firstIndex(where: { $0.id == item.id }) { items[index].isSaved = true }
+                markSaved(item)
             } catch {
                 return
             }
         }
     }
 
-    private func grabFrame() async throws -> StillFrame {
+    private var frameOptions: FrameOptions { FrameOptions(aspect: settings.aspect, mirrored: isMirrored) }
+
+    /// 사진 앱에 저장한 것은 앱이 한 번 더 저장하지 않도록 다시 보기용 폴더로 옮긴다.
+    private func markSaved(_ item: CapturedItem) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].isSaved = true
+        guard unsavedFolder != nil else { return }
+        let kept = reviewFolder.appending(path: item.url.lastPathComponent)
+        try? FileManager.default.createDirectory(at: reviewFolder, withIntermediateDirectories: true)
+        if (try? FileManager.default.moveItem(at: item.url, to: kept)) != nil { items[index].url = kept }
+    }
+
+    private func grabFrame(usesLight: Bool) async throws -> StillFrame {
         grabbing += 1
         defer { grabbing -= 1 }
-        return try await grabFrameWithLight()
+        return usesLight ? try await grabFrameWithLight() : try await engine.grabFrame(frameOptions)
     }
 
     /// 비디오 프레임에는 플래시를 쓸 수 없어서 뒤쪽은 조명, 앞쪽은 화면 밝기로 대신한다.
     private func grabFrameWithLight() async throws -> StillFrame {
-        let options = FrameOptions(aspect: settings.aspect, mirrored: isMirrored)
+        let options = frameOptions
         let needsLight = switch settings.flash {
         case .off: false
         case .on: true
@@ -443,10 +572,10 @@ final class CameraModel {
 
     func record() async {
         guard !isRecording else { return }
-        let isMetered = !store.isAdFree
+        let isMetered = !store.isPro
         if isMetered, !quota.consume() { return presentPaywall(.quota) }
         isRecording = true
-        UIApplication.shared.isIdleTimerDisabled = true
+        host.keepScreenOn(true)
         if isVideoLightOn { await engine.setTorch(true) }
 
         let result: Result<RecordedClip, any Error>
@@ -462,7 +591,7 @@ final class CameraModel {
         }
 
         if isVideoLightOn { await engine.setTorch(false) }
-        UIApplication.shared.isIdleTimerDisabled = false
+        host.keepScreenOn(false)
         isRecording = false
         recordingStartedAt = nil
         inFlight += 1
@@ -484,6 +613,7 @@ final class CameraModel {
             item = new
             items.insert(new, at: 0)
             try await library.saveVideo(at: clip.url)
+            markSaved(new)
             if clip.reachedLimit, isMetered { presentPaywall(.videoLimit) }
         } catch {
             handleFailure(error, item: item, isMetered: isMetered, cameraNotice: .recordingFailed)
@@ -493,8 +623,9 @@ final class CameraModel {
     // MARK: 파일
 
     private func newFile(extension fileExtension: String) throws -> URL {
-        try FileManager.default.createDirectory(at: reviewFolder, withIntermediateDirectories: true)
-        return reviewFolder.appending(path: "mooment-\(UUID().uuidString.prefix(8)).\(fileExtension)")
+        let folder = unsavedFolder ?? reviewFolder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appending(path: "mooment-\(UUID().uuidString.prefix(8)).\(fileExtension)")
     }
 
     /// 사본을 정해진 크기 안으로 줄인다. 저장하는 중이거나 보고 있는 파일을 지우지 않게 그동안은 미룬다.
@@ -521,24 +652,15 @@ final class CameraModel {
 
     /// 녹화하다가 앱을 나가도 영상을 저장할 시간을 번다.
     private func extendBackgroundTimeIfBusy() {
-        guard isRecording || inFlight > 0, backgroundTask == .invalid else { return }
-        backgroundTask = UIApplication.shared.beginBackgroundTask { [weak self] in
-            MainActor.assumeIsolated { self?.endBackgroundTime() }
-        }
+        if isRecording || inFlight > 0 { host.beginSaving() }
     }
 
-    private func endBackgroundTimeIfIdle() { if !isRecording, inFlight == 0 { endBackgroundTime() } }
-
-    private func endBackgroundTime() {
-        guard backgroundTask != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(backgroundTask)
-        backgroundTask = .invalid
-    }
+    private func endBackgroundTimeIfIdle() { if !isRecording, inFlight == 0 { host.endSaving() } }
 
     // MARK: 광고
 
     private func preloadAdIfNeeded() {
-        if !store.isAdFree, quota.remaining <= AppConfig.adPreloadThreshold { ads.preload() }
+        if !store.isPro, quota.remaining <= AppConfig.adPreloadThreshold { ads.preload() }
     }
 
     enum AdOutcome { case rewarded, closedEarly, grace, unavailable }

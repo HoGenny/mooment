@@ -16,25 +16,25 @@ struct StoreTests {
         session.disableDialogs = true
     }
 
-    @Test func sellsAdRemovalForKoreanPrice() async throws {
+    @Test func sellsProForKoreanPrice() async throws {
         let store = Store(defaults: freshDefaults())
         await store.start()
         let product = try #require(store.product)
         #expect(product.price == 1100)
         #expect(product.type == .nonConsumable)
-        #expect(!store.isAdFree)
+        #expect(!store.isPro)
     }
 
-    @Test func purchaseRemovesAdsAndSurvivesRelaunch() async {
+    @Test func purchaseUnlocksProAndSurvivesRelaunch() async {
         let defaults = freshDefaults()
         let store = Store(defaults: defaults)
         #expect(await store.purchase() == .purchased)
-        #expect(store.isAdFree)
+        #expect(store.isPro)
 
         let relaunched = Store(defaults: defaults)
-        #expect(relaunched.isAdFree)
+        #expect(relaunched.isPro)
         await relaunched.refreshEntitlement()
-        #expect(relaunched.isAdFree)
+        #expect(relaunched.isPro)
     }
 
     /// 확인에 실패했는데 산 적이 없다고 하면 안 된다.
@@ -56,10 +56,10 @@ struct StoreTests {
         #expect(await store.purchase() == .purchased)
         let transaction = try #require(session.allTransactions().first)
         try session.refundTransaction(identifier: transaction.identifier)
-        for _ in 0..<20 where store.isAdFree {
+        for _ in 0..<20 where store.isPro {
             try await Task.sleep(for: .milliseconds(100))
             await store.refreshEntitlement()
         }
-        #expect(!store.isAdFree)
+        #expect(!store.isPro)
     }
 }

@@ -59,18 +59,18 @@ struct OptionsTests {
     init() {
         model = CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
-            store: Store(defaults: freshDefaults()), ads: FakeAds(), library: FakeLibrary(), authorize: { _ in true }
+            store: Store(defaults: freshDefaults()), ads: FakeAds(), library: FakeLibrary(), host: FakeHost(), authorize: { _ in true }
         )
     }
 
     @Test func showsOnlyOptionsThatWork() async {
         await model.activate()
         #expect(model.availableOptions == [
-            .timer, .aspect, .grid, .flash, .exposure, .focus, .shutterSpeed, .whiteBalance, .histogram, .format, .settings,
+            .timer, .aspect, .grid, .level, .dateStamp, .flash, .exposure, .focus, .shutterSpeed, .whiteBalance, .histogram, .format, .settings,
         ])
         await model.setMode(.video)
         #expect(model.availableOptions == [
-            .audio, .quality, .grid, .light, .exposure, .focus, .shutterSpeed, .whiteBalance, .settings,
+            .audio, .quality, .grid, .level, .light, .exposure, .focus, .shutterSpeed, .whiteBalance, .settings,
         ])
     }
 
@@ -101,7 +101,7 @@ struct OptionsTests {
         let defaults = freshDefaults()
         let model = CameraModel(
             engine: engine, settings: AppSettings(defaults: defaults), quota: ShotQuota(defaults: freshDefaults()),
-            store: Store(defaults: freshDefaults()), ads: FakeAds(), library: FakeLibrary(), authorize: { _ in true }
+            store: Store(defaults: freshDefaults()), ads: FakeAds(), library: FakeLibrary(), host: FakeHost(), authorize: { _ in true }
         )
         model.togglePin(.histogram)
         model.togglePin(.grid)

@@ -2,6 +2,8 @@ import SwiftUI
 
 struct Viewfinder: View {
     @Environment(CameraModel.self) private var model
+    /// 아래쪽에서 버튼이 미리보기를 덮는 높이. 날짜가 버튼에 가리지 않게 그 위에 보여 준다.
+    var controlsInset: CGFloat = 0
     let onSwipe: (Edge) -> Void
     @State private var pinchStart: CGFloat = 1
     @State private var biasStart: Float?
@@ -30,6 +32,8 @@ struct Viewfinder: View {
         // 위에 겹친 셔터를 VoiceOver로 짚을 때 미리보기가 대신 잡히지 않게 한다.
         .accessibilityHidden(true)
         .overlay { if model.settings.showsGrid { GridLines().allowsHitTesting(false) } }
+        .overlay { if model.settings.showsLevel, model.status == .running { LevelView().rotationEffect(.degrees(model.iconRotation)).allowsHitTesting(false) } }
+        .overlay { if model.stampsDate, model.mode == .photo { DateStampGuide(rotation: model.iconRotation, bottomInset: controlsInset).allowsHitTesting(false) } }
         .overlay(alignment: .top) { if model.previewAspect == .sixteenNine { topShade } }
         .overlay(alignment: .topLeading) {
             if model.settings.showsHistogram, model.mode == .photo {
@@ -52,6 +56,8 @@ struct Viewfinder: View {
         }
         .clipped()
         .onChange(of: model.captureCount) {
+            // 연속 촬영에서 장마다 깜빡이면 눈에 부담이 된다. 첫 장만 깜빡이고, 그다음부터는 "촬영됨"과 셔터의 숫자로 알린다.
+            guard model.burstCount ?? 1 <= 1 else { return }
             blink = 1
             withAnimation(.easeOut(duration: 0.28)) { blink = 0 }
         }
@@ -104,6 +110,35 @@ struct Viewfinder: View {
                 }
             }
         }
+    }
+}
+
+/// 사진에 찍힐 날짜를 미리 보여 준다. 폰을 눕히면 사진에서처럼 바로 선 방향의 오른쪽 아래로 옮겨 간다.
+private struct DateStampGuide: View {
+    let rotation: Double
+    let bottomInset: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = CGSize(width: proxy.size.width, height: proxy.size.height - bottomInset)
+            let isSideways = abs(sin(rotation * .pi / 180)) > 0.5
+            let short = min(proxy.size.width, proxy.size.height)
+            TimelineView(.everyMinute) { context in
+                let path = DateStamp.path(for: DateStamp.text(for: context.date), height: short * DateStamp.heightRatio)
+                Path(path)
+                    .fill(Color(cgColor: DateStamp.color))
+                    .frame(width: path.boundingBoxOfPath.maxX, height: short * DateStamp.heightRatio)
+                    .shadow(color: Color(cgColor: DateStamp.color).opacity(0.6), radius: 2)
+                    .padding(short * DateStamp.marginRatio)
+                    .frame(
+                        width: isSideways ? size.height : size.width, height: isSideways ? size.width : size.height,
+                        alignment: .bottomTrailing
+                    )
+                    .rotationEffect(.degrees(rotation))
+                    .position(x: size.width / 2, y: size.height / 2)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

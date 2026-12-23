@@ -14,20 +14,22 @@ enum PhotoEncoder {
     /// 코덱이 쓸 스레드가 남지 않아 서로 기다리다 멈출 수 있어서, 전용 큐에서 한 장씩 한다.
     private static let queue = DispatchQueue(label: "com.mooment.app.encoder", qos: .userInitiated)
 
-    static func encodeInBackground(_ frame: StillFrame, as format: PhotoFormat) async throws -> Encoded {
+    /// `stampsDate`면 사진 오른쪽 아래에 날짜를 찍는다.
+    static func encodeInBackground(_ frame: StillFrame, as format: PhotoFormat, stampsDate: Bool = false) async throws -> Encoded {
         let date = Date.now
         return try await withCheckedThrowingContinuation { continuation in
-            queue.async { continuation.resume(with: Result { try encode(frame, as: format, date: date) }) }
+            queue.async { continuation.resume(with: Result { try encode(frame, as: format, date: date, stampsDate: stampsDate) }) }
         }
     }
 
-    static func encode(_ frame: StillFrame, as format: PhotoFormat, date: Date = .now) throws -> Encoded {
+    static func encode(_ frame: StillFrame, as format: PhotoFormat, date: Date = .now, stampsDate: Bool = false) throws -> Encoded {
         let type: UTType = format == .heif ? .heic : .jpeg
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else {
             throw CameraError.encodingFailed
         }
-        CGImageDestinationAddImage(destination, frame.image, properties(for: frame, date: date) as CFDictionary)
+        let stamped = stampsDate ? DateStamp.draw(DateStamp.text(for: date), on: frame.image, orientation: frame.orientation) : nil
+        CGImageDestinationAddImage(destination, stamped ?? frame.image, properties(for: frame, date: date) as CFDictionary)
         guard CGImageDestinationFinalize(destination),
               let thumbnail = thumbnail(from: data as Data, maxPixels: 240)
         else { throw CameraError.encodingFailed }
