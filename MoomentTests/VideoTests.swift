@@ -70,11 +70,9 @@ struct VideoModeTests {
     let settings = AppSettings(defaults: freshDefaults())
 
     private func makeModel(adFree: Bool = false, microphone: Bool = true) -> CameraModel {
-        let defaults = freshDefaults()
-        defaults.set(adFree, forKey: "isAdFree")
-        return CameraModel(
+        CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
-            store: Store(defaults: defaults), ads: FakeAds(), library: library, host: FakeHost(),
+            store: Store(isPro: adFree), ads: FakeAds(), library: library, host: FakeHost(),
             reviewFolder: freshFolder(), authorize: { $0 == .audio ? microphone : true }
         )
     }
@@ -112,15 +110,39 @@ struct VideoModeTests {
         #expect(!model.isPaywallPresented)
     }
 
-    @Test func reachingLimitSavesVideoThenOffersUpgrade() async {
+    @Test func reachingLimitSavesVideoThenExplainsWhy() async {
         engine.recordingResult = .success(true)
         let model = makeModel()
         await model.activate()
         await model.setMode(.video)
         await model.record()
         #expect(await library.savedVideos.count == 1)
-        #expect(model.isPaywallPresented)
-        #expect(model.paywallReason == .videoLimit)
+        if AppConfig.sellsPro {
+            #expect(model.isPaywallPresented && model.paywallReason == .videoLimit)
+        } else {
+            #expect(!model.isPaywallPresented && model.notice == .videoLimitReached)
+        }
+    }
+
+    /// 다른 창 위에 띄운 알림창은 iOS가 버린다. 버려진 채로 남으면 음량 버튼으로도 찍을 수 없다.
+    @Test func noticeWaitsUntilTheScreenOverTheCameraCloses() async {
+        engine.recordingResult = .failure(CameraError.recordingFailed)
+        let screens: [ReferenceWritableKeyPath<CameraModel, Bool>] = [\.isReviewPresented, \.isSettingsPresented, \.isPaywallPresented]
+        for screen in screens {
+            let model = makeModel()
+            await model.activate()
+            await model.setMode(.video)
+            model[keyPath: screen] = true
+            await model.record()
+            #expect(model.notice == nil)
+            model[keyPath: screen] = false
+            model.showHeldNotice()
+            #expect(model.notice == .recordingFailed)
+            // 한 번만 보여 준다.
+            model.notice = nil
+            model.showHeldNotice()
+            #expect(model.notice == nil)
+        }
     }
 
     @Test func adFreeVideoHasNoLimit() async {

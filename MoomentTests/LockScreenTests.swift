@@ -76,6 +76,7 @@ struct LockScreenTests {
         #expect(!app.hasAcceptedNotice)
     }
 
+    #if SELLS_PRO
     /// 4KB를 넘으면 시스템이 저장하지 않는다.
     @Test func handedOverValuesStaySmall() throws {
         let settings = AppSettings(defaults: freshDefaults())
@@ -86,6 +87,7 @@ struct LockScreenTests {
         let context = CaptureIntent.AppContext(isPro: true, settings: settings.snapshot)
         #expect(try JSONEncoder().encode(context).count < 2048)
     }
+    #endif
 
     /// 잠금화면 카메라는 언제든 꺼질 수 있다. 사진 앱에 저장할 때까지는 앱이 이어받을 폴더에 있어야 한다.
     @Test func keepsCapturesForTheAppUntilTheyAreSaved() async throws {
@@ -144,6 +146,7 @@ struct LockScreenTests {
         }
     }
 
+    #if SELLS_PRO
     @Test func appSavesWhatTheLockScreenCouldNot() async throws {
         let session = try folder(), nested = session.appending(path: "Unsaved")
         try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
@@ -159,6 +162,7 @@ struct LockScreenTests {
         #expect(await library.savedVideos.count == 1)
         #expect(files(in: nested) == ["note.txt"])
     }
+    #endif
 
     /// 잠금화면 버튼으로 앱을 열면 다른 화면을 닫고 카메라를 보여 준다. 카메라가 바로 켜지지 않으면 시스템이 앱을 종료한다.
     @Test func openingFromTheLockScreenShowsTheCamera() async throws {

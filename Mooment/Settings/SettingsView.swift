@@ -17,10 +17,12 @@ struct SettingsView: View {
                         Label("무먼트 Pro를 쓰고 있어요", systemImage: "checkmark.seal.fill")
                     } else {
                         LabeledContent("오늘 남은 촬영", value: String(localized: "\(model.quota.remaining)장"))
-                        Button { showsPro = true } label: {
-                            LabeledContent("무먼트 Pro", value: store.product?.displayPrice ?? "")
+                        if AppConfig.sellsPro {
+                            Button { showsPro = true } label: {
+                                LabeledContent("무먼트 Pro", value: store.product?.displayPrice ?? "")
+                            }
+                            Button("구입 복원") { Task { await restore() } }
                         }
-                        Button("구입 복원") { Task { await restore() } }
                     }
                 } footer: {
                     // 그사이 Pro가 됐으면 복원하지 못했다는 안내를 거둔다.

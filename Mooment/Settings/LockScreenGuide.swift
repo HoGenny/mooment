@@ -54,7 +54,8 @@ struct LockScreenGuide: View {
     private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     private var note: Text {
-        store.isPro
+        guard AppConfig.sellsPro else { return Text("버튼을 누르면 잠금을 풀고 카메라를 바로 열어요.") }
+        return store.isPro
             ? Text("‘바로 찍기’를 놓으면 잠금을 풀지 않고 찍을 수 있어요. 찍으려면 카메라와 사진 저장을 모두 허용해야 해요.")
             : Text("‘카메라 열기’는 잠금을 풀고 앱을 열어요. ‘바로 찍기’는 잠금을 풀지 않고 찍는 Pro 기능이에요.")
     }

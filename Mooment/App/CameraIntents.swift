@@ -28,6 +28,7 @@ struct OpenCameraIntent: OpenIntent {
     }
 }
 
+#if SELLS_PRO
 /// 잠금을 풀지 않고 찍는다. 잠금화면에서는 `MoomentCapture`가, 그 밖에서는 앱이 열린다. 고르는 것은 시스템이다.
 struct CaptureIntent: CameraCaptureIntent {
     static let title: LocalizedStringResource = "바로 찍기"
@@ -47,3 +48,4 @@ struct CaptureIntent: CameraCaptureIntent {
         return .result()
     }
 }
+#endif

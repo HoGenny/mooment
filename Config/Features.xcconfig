@@ -1,0 +1,10 @@
+// 구입 기능(무먼트 Pro)을 앱에 넣을지 정한다. 이 한 줄만 바꾸면 된다.
+// NO: 구입 화면, Pro 기능, 잠금화면에서 바로 찍는 확장이 모두 빠진다.
+// YES로 바꿀 때 함께 할 일은 docs/development-notes.md의 "구입 기능 켜고 끄기"에 있다.
+MOOMENT_PRO = NO
+
+// 아래는 위의 값에 따라 저절로 정해진다.
+PRO_FLAG_YES = SELLS_PRO
+PRO_EXCLUDED_NO = MoomentCapture.appex
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(PRO_FLAG_$(MOOMENT_PRO))
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) $(PRO_EXCLUDED_$(MOOMENT_PRO))

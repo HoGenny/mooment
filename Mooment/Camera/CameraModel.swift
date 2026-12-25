@@ -27,7 +27,7 @@ final class CameraModel {
     enum Status { case starting, running, unauthorized, interrupted, unavailable }
 
     enum Notice: Identifiable {
-        case photosDenied, saveFailed, keptUnsaved, captureFailed, recordingFailed, microphoneDenied, lockScreenNeedsPhotos
+        case photosDenied, saveFailed, keptUnsaved, captureFailed, recordingFailed, microphoneDenied, lockScreenNeedsPhotos, videoLimitReached
         var id: Self { self }
     }
 
@@ -69,6 +69,8 @@ final class CameraModel {
     var isReviewPresented = false
     /// 알림창도 카메라를 가리므로 타이머를 멈춘다.
     var notice: Notice? { didSet { if notice != nil { cancelPendingShots() } } }
+    /// 다른 창에 가려서 아직 보여 주지 못한 안내
+    private var heldNotice: Notice?
 
     let settings: AppSettings
     let quota: ShotQuota
@@ -188,6 +190,7 @@ final class CameraModel {
     }
 
     func resumePreview() async {
+        showHeldNotice()
         isReviewing = false
         trimItems()
         if isActive, status != .unauthorized { await startEngine() }
@@ -257,7 +260,7 @@ final class CameraModel {
             settings.recordsAudio = false
         } else {
             canUseMicrophone = await authorize(.audio)
-            guard canUseMicrophone else { return notice = .microphoneDenied }
+            guard canUseMicrophone else { return notify(.microphoneDenied) }
             settings.recordsAudio = true
         }
         await startEngine()
@@ -396,7 +399,7 @@ final class CameraModel {
             // 찍고 나서 물으면, 허용하지 않았을 때 방금 찍은 것을 잃는다.
             let access = await library.requestAccess()
             isPreparing = false
-            guard access != .denied else { return notice = .photosDenied }
+            guard access != .denied else { return notify(.photosDenied) }
             // 권한 창이 떴으면 여기서 멈춘다. 허용을 누르는 순간에 찍히지 않고, 셔터를 다시 눌러야 찍힌다.
             guard access == .granted, !Task.isCancelled, status == .running else { return }
             if mode == .video { return await record() }
@@ -415,7 +418,7 @@ final class CameraModel {
         burstTask = Task {
             let access = await library.requestAccess()
             guard !Task.isCancelled else { return }
-            if access == .denied { notice = .photosDenied }
+            if access == .denied { notify(.photosDenied) }
             guard access == .granted else { return stopBurst() }
             burstCount = 0
             while !Task.isCancelled, status == .running, burstCount ?? 0 < Self.maxBurst {
@@ -457,6 +460,19 @@ final class CameraModel {
         isSettingsPresented = false
         isReviewPresented = false
         notice = nil
+        heldNotice = nil
+    }
+
+    /// 다른 창이 떠 있을 때 알림창을 띄우면 iOS가 버린다. 그때는 들고 있다가 창이 닫힌 뒤에 보여 준다.
+    private func notify(_ new: Notice) {
+        if isPaywallPresented || isSettingsPresented || isReviewPresented { heldNotice = new } else { notice = new }
+    }
+
+    /// 카메라를 가리던 창이 완전히 닫힌 뒤에 부른다.
+    func showHeldNotice() {
+        guard let held = heldNotice else { return }
+        heldNotice = nil
+        notify(held)
     }
 
     /// 잠긴 화면에서는 권한을 새로 물을 수 없다. 잠금화면에서 찍을 수 있는 사람에게는 앱에서 미리 묻는다.
@@ -469,7 +485,7 @@ final class CameraModel {
 
     /// 사진 권한이 없어서 잠금화면에서 넘어온 사람에게, 다음에는 잠긴 채로 찍을 수 있게 여기서 묻는다.
     func openedFromLockScreen() async {
-        if await !prepareForLockScreen() { notice = .lockScreenNeedsPhotos }
+        if await !prepareForLockScreen() { notify(.lockScreenNeedsPhotos) }
     }
 
     func presentPaywall(_ reason: PaywallReason) {
@@ -520,12 +536,12 @@ final class CameraModel {
             } else if let item {
                 discard(item)
             }
-            notice = .photosDenied
-        case is CameraError: notice = cameraNotice
+            notify(.photosDenied)
+        case is CameraError: notify(cameraNotice)
         default:
-            guard let index = items.firstIndex(where: { $0.id == item?.id }) else { return notice = .saveFailed }
+            guard let index = items.firstIndex(where: { $0.id == item?.id }) else { return notify(.saveFailed) }
             items[index].isSaved = false
-            notice = .keptUnsaved
+            notify(.keptUnsaved)
         }
     }
 
@@ -647,7 +663,10 @@ final class CameraModel {
             items.insert(new, at: 0)
             try await library.saveVideo(at: clip.url)
             markSaved(new)
-            if clip.reachedLimit, isMetered { presentPaywall(.videoLimit) }
+            if clip.reachedLimit, isMetered {
+                // 살 수 있는 것이 없으면 왜 멈췄는지만 알린다.
+                if AppConfig.sellsPro { presentPaywall(.videoLimit) } else { notify(.videoLimitReached) }
+            }
         } catch {
             handleFailure(error, item: item, isMetered: isMetered, cameraNotice: .recordingFailed)
         }

@@ -1,3 +1,4 @@
+#if SELLS_PRO
 import LockedCameraCapture
 import SwiftUI
 import UniformTypeIdentifiers
@@ -69,3 +70,4 @@ enum LockedCaptures {
         return isComplete
     }
 }
+#endif

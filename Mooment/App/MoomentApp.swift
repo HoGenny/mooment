@@ -1,13 +1,17 @@
 import AVFoundation
-import LockedCameraCapture
 import SwiftUI
+#if SELLS_PRO
+import LockedCameraCapture
+#endif
 
 @main
 struct MoomentApp: App {
     @State private var settings: AppSettings
     @State private var store: Store
     @State private var camera: CameraModel
+    #if SELLS_PRO
     @Environment(\.scenePhase) private var scenePhase
+    #endif
 
     init() {
         let settings = AppSettings()
@@ -36,6 +40,7 @@ struct MoomentApp: App {
                 .preferredColorScheme(.dark)
                 .tint(.brand)
                 .task { await store.start() }
+                #if SELLS_PRO
                 .task { await LockedCaptures.watch(savingTo: PhotoLibrarySaver()) }
                 .onContinueUserActivity(NSUserActivityTypeLockedCameraCapture, perform: openFromLockScreen)
                 // 앱을 나갈 때 바뀐 설정을 넘기고, 돌아오면 잠금화면에서 바꾼 것을 이어받는다.
@@ -44,12 +49,14 @@ struct MoomentApp: App {
                     if phase == .active { Task { await LockedCaptures.retry(savingTo: PhotoLibrarySaver()) } }
                 }
                 .onChange(of: store.isPro) { syncWithLockScreen() }
+                #endif
                 // 아이패드에서 창을 이보다 작게 줄이면 셔터와 옵션이 들어갈 자리가 없다.
                 .frame(minWidth: 320, minHeight: 480)
         }
         .windowResizability(.contentMinSize)
     }
 
+    #if SELLS_PRO
     private func syncWithLockScreen() {
         Task {
             let hasNewSettings = await LockedCaptures.sync(isPro: store.isPro, settings: settings)
@@ -75,6 +82,7 @@ struct MoomentApp: App {
         case .camera, nil: Task { await camera.openedFromLockScreen() }
         }
     }
+    #endif
 }
 
 struct RootView: View {

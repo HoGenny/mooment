@@ -715,6 +715,7 @@
       }
     },
     "잠금을 풀지 않고 소리 없이 찍어요. Pro 기능이에요." : {
+      "extractionState" : "manual",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -1550,6 +1551,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ロック画面から、音を鳴らさずに撮れるカメラを開きます。"
+          }
+        }
+      }
+    },
+    "비디오 하나는 %lld분까지예요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオは1本%lld分までです"
+          }
+        }
+      }
+    },
+    "오늘 찍을 수 있는 만큼 다 찍었어요" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日撮れる枚数を使い切りました"
+          }
+        }
+      }
+    },
+    "버튼을 누르면 잠금을 풀고 카메라를 바로 열어요." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボタンを押すと、ロックを解除してカメラをすぐに開きます。"
           }
         }
       }

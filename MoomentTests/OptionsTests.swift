@@ -66,9 +66,10 @@ struct OptionsTests {
 
     @Test func showsOnlyOptionsThatWork() async {
         await model.activate()
-        #expect(model.availableOptions == [
+        let photo: [CameraOption] = [
             .timer, .aspect, .grid, .level, .dateStamp, .flash, .exposure, .focus, .shutterSpeed, .whiteBalance, .histogram, .format, .settings,
-        ])
+        ]
+        #expect(model.availableOptions == photo.filter { $0 != .dateStamp || AppConfig.sellsPro })
         await model.setMode(.video)
         #expect(model.availableOptions == [
             .audio, .quality, .grid, .level, .light, .exposure, .focus, .shutterSpeed, .whiteBalance, .settings,

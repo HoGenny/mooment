@@ -6,7 +6,9 @@ import WidgetKit
 struct MoomentWidgets: WidgetBundle {
     var body: some Widget {
         OpenCameraControl()
+        #if SELLS_PRO
         CaptureControl()
+        #endif
     }
 }
 
@@ -20,6 +22,7 @@ struct OpenCameraControl: ControlWidget {
     }
 }
 
+#if SELLS_PRO
 struct CaptureControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.mooment.app.capture") {
@@ -29,3 +32,4 @@ struct CaptureControl: ControlWidget {
         .description("잠금을 풀지 않고 소리 없이 찍어요. Pro 기능이에요.")
     }
 }
+#endif

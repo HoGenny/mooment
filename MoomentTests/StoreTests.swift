@@ -4,7 +4,7 @@ import StoreKitTest
 import Testing
 @testable import Mooment
 
-@MainActor @Suite(.serialized)
+@MainActor @Suite(.serialized, .enabled(if: AppConfig.sellsPro))
 struct StoreTests {
     let session: SKTestSession
 

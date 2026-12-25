@@ -394,6 +394,8 @@
 /* Begin XCBuildConfiguration section */
 		A10000000000000000000080 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = A10000000000000000000032 /* Config */;
+			baseConfigurationReferenceRelativePath = Features.xcconfig;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -418,6 +420,8 @@
 		};
 		A10000000000000000000081 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = A10000000000000000000032 /* Config */;
+			baseConfigurationReferenceRelativePath = Features.xcconfig;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -525,6 +529,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.mooment.app.capture;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SELLS_PRO";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -549,6 +554,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.mooment.app.capture;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SELLS_PRO";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

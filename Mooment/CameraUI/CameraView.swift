@@ -346,6 +346,11 @@ struct CameraView: View {
             settingsAlert("저장하지 못했어요", "설정에서 사진 추가를 허용해 주세요. 이번 촬영은 횟수에서 빠지지 않았어요.")
         case .lockScreenNeedsPhotos:
             settingsAlert("사진 저장을 허용해 주세요", "설정에서 사진 추가를 허용하면 잠금화면에서도 바로 찍을 수 있어요.")
+        case .videoLimitReached:
+            Alert(
+                title: Text("비디오 하나는 \(Int(AppConfig.freeVideoSeconds / 60))분까지예요"),
+                message: Text("찍은 비디오는 사진 앱에 저장했어요.")
+            )
         case .microphoneDenied:
             settingsAlert("소리를 녹음할 수 없어요", "설정에서 마이크를 허용해 주세요. 소리 없이 녹화할 수는 있어요.")
         case .saveFailed:

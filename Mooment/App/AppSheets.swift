@@ -7,7 +7,7 @@ struct AppSheets: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var model = model
         content
-            .sheet(isPresented: $model.isPaywallPresented) { PaywallView(reason: model.paywallReason) }
+            .sheet(isPresented: $model.isPaywallPresented, onDismiss: { model.showHeldNotice() }) { PaywallView(reason: model.paywallReason) }
             .sheet(isPresented: $model.isSettingsPresented, onDismiss: { Task { await model.resumePreview() } }) { SettingsView() }
     }
 }

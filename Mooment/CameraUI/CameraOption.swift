@@ -92,7 +92,9 @@ enum WhiteBalancePreset: CaseIterable {
 extension CameraModel {
     static let maxPins = 3
 
-    var availableOptions: [CameraOption] { CameraOption.available(mode: mode, lens: lens) }
+    var availableOptions: [CameraOption] {
+        CameraOption.available(mode: mode, lens: lens).filter { $0 != .dateStamp || AppConfig.sellsPro || store.isPro }
+    }
 
     var pins: [CameraOption] { mode == .photo ? settings.photoPins : settings.videoPins }
 

@@ -15,6 +15,15 @@ enum AppConfig {
     /// 앱 안에서 다시 보려고 남겨 두는 사본의 최대 크기(바이트). 원본은 사진 앱에 있다.
     static let reviewStorageLimit = 300 * 1024 * 1024
 
+    /// 구입 기능(무먼트 Pro)을 넣은 앱인지. `Config/Features.xcconfig`에서 켜고 끈다.
+    static let sellsPro: Bool = {
+        #if SELLS_PRO
+        true
+        #else
+        false
+        #endif
+    }()
+
     /// App Store Connect에 비소모성 상품으로 등록할 ID.
     static let removeAdsProductID = "com.mooment.app.removeads"
 
@@ -30,9 +39,10 @@ enum AppConfig {
     static let privacyURL = supportURL.appending(path: "privacy/")
 
     /// 일본 특정상거래법에 따른 판매자 표기. 일본어로 쓰거나 일본에서 쓰는 사람에게 보여 준다.
-    static let sellerInfoURL = sellerInfoURL(
+    /// 파는 것이 없으면 보여 주지 않는다.
+    static let sellerInfoURL = sellsPro ? sellerInfoURL(
         language: Bundle.main.preferredLocalizations.first, region: Locale.current.region?.identifier
-    )
+    ) : nil
 
     static func sellerInfoURL(language: String?, region: String?) -> URL? {
         language == "ja" || region == "JP" ? supportURL(language: "ja").appending(path: "tokushoho/") : nil

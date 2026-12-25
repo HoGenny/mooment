@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// 오늘 찍을 수 있는 장수를 알리고 광고를 고르는 창. 구입 기능을 켜면 Pro도 여기서 판다.
 struct PaywallView: View {
     @Environment(CameraModel.self) private var model
     @Environment(Store.self) private var store
@@ -46,7 +47,7 @@ struct PaywallView: View {
                 .foregroundStyle(.secondary)
                 .padding(.top, 6)
 
-            features.padding(.vertical, 24)
+            if AppConfig.sellsPro { features.padding(.vertical, 24) } else { Spacer().frame(height: 28) }
 
             if let message {
                 Text(message)
@@ -57,34 +58,27 @@ struct PaywallView: View {
             }
 
             VStack(spacing: 10) {
-                Button { Task { await buy() } } label: {
-                    VStack(spacing: 2) {
-                        Text(buyTitle)
-                            .font(.headline)
-                        Text("한 번만 결제하면 계속 쓸 수 있어요").font(.caption)
-                    }
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, minHeight: 58)
-                    .background(Color.brand, in: .rect(cornerRadius: 18))
-                }
+                if AppConfig.sellsPro { buyButton }
                 // 광고는 장수만 늘려 준다. 다른 까닭으로 열렸을 때 보여 주면 오해한다.
                 if reason == .quota { adButton }
             }
             .buttonStyle(.plain)
             .disabled(store.isWorking || model.isShowingAd)
 
-            HStack(spacing: 20) {
-                Button { Task { await restore() } } label: { footerLabel("구입 복원") }
-                    .disabled(store.isWorking || model.isShowingAd)
-                // 살지 정하기 전에 판매자를 확인할 수 있어야 한다.
-                if let url = AppConfig.sellerInfoURL { Link(destination: url) { footerLabel("판매자 표기") } }
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .padding(.vertical, 2)
+            if AppConfig.sellsPro { footer } else { Spacer().frame(height: 8) }
         }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 20) {
+            Button { Task { await restore() } } label: { footerLabel("구입 복원") }
+                .disabled(store.isWorking || model.isShowingAd)
+            // 살지 정하기 전에 판매자를 확인할 수 있어야 한다.
+            if let url = AppConfig.sellerInfoURL { Link(destination: url) { footerLabel("판매자 표기") } }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .padding(.vertical, 2)
     }
 
     private var features: some View {
@@ -112,6 +106,22 @@ struct PaywallView: View {
         Text(title).frame(minHeight: 44).contentShape(.rect)
     }
 
+    private var buyButton: some View {
+        Button { Task { await buy() } } label: {
+            VStack(spacing: 2) {
+                Text(buyTitle)
+                    .font(.headline)
+                Text("한 번만 결제하면 계속 쓸 수 있어요").font(.caption)
+            }
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.black)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(Color.brand, in: .rect(cornerRadius: 18))
+        }
+    }
+
+    /// 구입 버튼이 없으면 이 버튼이 주된 버튼이다.
     private var adButton: some View {
         Button { Task { await watchAd() } } label: {
             HStack(spacing: 8) {
@@ -119,8 +129,10 @@ struct PaywallView: View {
                 Text("광고 보고 \(AppConfig.shotsPerAd)장 더 찍기")
             }
             .font(.headline)
+            .foregroundStyle(AppConfig.sellsPro ? Color.primary : .black)
+            .tint(AppConfig.sellsPro ? Color.brand : .black)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(.white.opacity(0.12), in: .rect(cornerRadius: 18))
+            .background(AppConfig.sellsPro ? .white.opacity(0.12) : Color.brand, in: .rect(cornerRadius: 18))
         }
     }
 
@@ -135,7 +147,8 @@ struct PaywallView: View {
         case .feature(let feature): feature.title
         case .videoLimit: "무료 비디오는 \(Int(AppConfig.freeVideoSeconds / 60))분까지예요"
         case .quota:
-            model.quota.remaining > 0 ? "오늘 \(model.quota.remaining)장 더 찍을 수 있어요" : "오늘 무료 촬영을 다 썼어요"
+            model.quota.remaining > 0 ? "오늘 \(model.quota.remaining)장 더 찍을 수 있어요"
+                : AppConfig.sellsPro ? "오늘 무료 촬영을 다 썼어요" : "오늘 찍을 수 있는 만큼 다 찍었어요"
         }
     }
 

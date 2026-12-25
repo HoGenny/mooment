@@ -34,7 +34,7 @@ final class Store {
         self.sync = sync
         self.fetch = fetch
         // 오프라인으로 켜도 구매한 사람에게 광고가 보이지 않도록 마지막 상태로 시작한다.
-        isPro = defaults.bool(forKey: Self.key)
+        isPro = AppConfig.sellsPro && defaults.bool(forKey: Self.key)
     }
 
     /// 잠금화면 카메라에서 쓴다. App Store에 물어볼 수 없어서 앱이 넘겨준 값을 그대로 믿는다.
@@ -50,6 +50,7 @@ final class Store {
     }
 
     func start() async {
+        guard AppConfig.sellsPro else { return }
         if updates == nil {
             updates = Task { [weak self] in
                 for await update in Transaction.updates {
@@ -63,7 +64,7 @@ final class Store {
     }
 
     func loadProduct() async {
-        guard product == nil else { return }
+        guard AppConfig.sellsPro, product == nil else { return }
         do {
             product = try await fetch()
             if product == nil { Self.log.error("App Store에 등록된 상품이 없음") }
