@@ -26,7 +26,9 @@ struct LockedCameraView: View {
             Color.black.ignoresSafeArea()
             if let camera {
                 Group {
-                    if camera.store.isPro, camera.settings.hasAcceptedNotice, canSave { CameraView() } else { LockedPreview(openApp: { openApp() }) }
+                    if camera.store.isPro, camera.settings.hasAcceptedNotice, canSave { CameraView() } else {
+                        LockedPreview(needsPhotoAccess: camera.store.isPro && !canSave, openApp: { openApp() })
+                    }
                 }
                 .environment(camera)
                 // 확장에서는 화면이 떠 있어도 `.background`로 시작할 수 있다. 한 번 `.active`가 될 때까지는 켜진 것으로 본다.
@@ -97,22 +99,34 @@ struct LockedCameraView: View {
 private struct LockedPreview: View {
     @Environment(CameraModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    /// Pro인데 사진 권한만 없는 경우. 까닭을 알려 주지 않으면 고장 난 것처럼 보인다.
+    let needsPhotoAccess: Bool
     let openApp: () -> Void
 
     var body: some View {
         Viewfinder(onSwipe: { _ in })
-            .aspectRatio(3 / 4, contentMode: .fit)
-            .frame(maxHeight: .infinity)
+            .aspectRatio(model.isPreviewLandscape ? 4 / 3 : 3 / 4, contentMode: .fit)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) {
-                Button(action: openApp) {
-                    Text("잠금 풀고 찍기")
-                        .font(.headline)
-                        .foregroundStyle(.black)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(Color.brand, in: .rect(cornerRadius: 18))
+                VStack(spacing: 14) {
+                    if needsPhotoAccess {
+                        Text("무먼트 앱에서 사진 저장을 허용하면 여기서 바로 찍을 수 있어요.")
+                            .font(.footnote)
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .shadow(radius: 3)
+                    }
+                    Button(action: openApp) {
+                        Text("잠금 풀고 찍기")
+                            .font(.headline)
+                            .foregroundStyle(.black)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .background(Color.brand, in: .rect(cornerRadius: 18))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .frame(maxWidth: 440)
                 .padding(20)
             }
             // 음량 버튼과 카메라 컨트롤을 눌러도 앱으로 넘어간다. 이 연결이 없으면 시스템이 확장을 닫는다.

@@ -74,7 +74,8 @@ struct DateStampTests {
             let settings = AppSettings(defaults: freshDefaults())
             let model = CameraModel(
                 engine: FakeEngine(), settings: settings, quota: ShotQuota(defaults: freshDefaults()),
-                store: Store(isPro: isPro), ads: FakeAds(), library: FakeLibrary(), host: FakeHost(), authorize: { _ in true }
+                store: Store(isPro: isPro), ads: FakeAds(), library: FakeLibrary(), host: FakeHost(),
+                reviewFolder: freshFolder(), authorize: { _ in true }
             )
             model.toggle(.dateStamp)
             #expect(model.stampsDate == isPro)

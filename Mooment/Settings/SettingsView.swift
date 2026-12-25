@@ -37,7 +37,10 @@ struct SettingsView: View {
                     }
                     Toggle("전면 카메라 좌우 반전", isOn: $settings.mirrorsFrontCamera)
                     Toggle("격자", isOn: $settings.showsGrid)
-                    Toggle("촬영할 때 진동", isOn: $settings.usesHaptics)
+                    // 아이패드에는 진동 장치가 없다.
+                    if UIDevice.current.userInterfaceIdiom == .phone {
+                        Toggle("촬영할 때 진동", isOn: $settings.usesHaptics)
+                    }
                 } header: {
                     Text("촬영")
                 } footer: {

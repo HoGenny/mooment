@@ -14,7 +14,8 @@ struct CameraModelTests {
     init() {
         model = CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
-            store: Store(defaults: freshDefaults()), ads: ads, library: library, host: FakeHost(), authorize: { _ in true }
+            store: Store(defaults: freshDefaults()), ads: ads, library: library, host: FakeHost(),
+            reviewFolder: freshFolder(), authorize: { _ in true }
         )
     }
 
@@ -104,7 +105,7 @@ struct CameraModelTests {
         let model = CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
             store: Store(defaults: freshDefaults()), ads: ads, library: library, host: FakeHost(),
-            reviewStorageLimit: 1, reviewFolder: .temporaryDirectory.appending(path: UUID().uuidString),
+            reviewStorageLimit: 1, reviewFolder: freshFolder(),
             authorize: { _ in true }
         )
         await library.fail(with: CocoaError(.fileWriteOutOfSpace))
@@ -140,7 +141,7 @@ struct CameraModelTests {
         case .review: model.pausePreview()
         case .paywall: model.presentPaywall(.quota)
         case .alert: model.notice = .keptUnsaved
-        case .interruption: engine.sink.yield(.interrupted)
+        case .interruption: engine.sink.yield(.interrupted())
         case .failure: engine.sink.yield(.failed)
         }
         #expect(await waitUntil { model.countdown == nil })
@@ -259,7 +260,7 @@ struct CameraModelTests {
         let model = CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
             store: Store(defaults: freshDefaults()), ads: ads, library: library, host: FakeHost(),
-            reviewStorageLimit: 1, reviewFolder: .temporaryDirectory.appending(path: UUID().uuidString),
+            reviewStorageLimit: 1, reviewFolder: freshFolder(),
             authorize: { _ in true }
         )
         await model.capture()
@@ -277,12 +278,39 @@ struct CameraModelTests {
         #expect(await library.saved.count == 2)
     }
 
-    @Test func preloadsAdOnlyNearTheLimit() async {
+    /// 광고를 보려는 사람이 아니면 광고 서비스에 연결하지 않는다.
+    @Test func contactsTheAdServiceOnlyFromTheAdScreen() async {
+        await model.activate()
+        while model.quota.remaining > 1 { _ = model.quota.consume() }
         await model.capture()
+        model.presentPaywall(.overview)
         #expect(ads.preloads == 0)
-        while model.quota.remaining > AppConfig.adPreloadThreshold { _ = model.quota.consume() }
-        await model.capture()
+        model.presentPaywall(.quota)
         #expect(ads.preloads == 1)
+    }
+
+    /// 아이패드에서 다른 앱과 화면을 나눠 쓰면 시스템이 카메라를 멈춘다. 전체 화면으로 열라는 안내는 풀리면 사라진다.
+    @Test func explainsWhySplitScreenStopsTheCamera() async {
+        await model.activate()
+        engine.sink.yield(.interrupted(needsFullScreen: true))
+        #expect(await waitUntil { model.status == .interrupted && model.needsFullScreen })
+        engine.sink.yield(.resumed)
+        #expect(await waitUntil { model.status == .running && !model.needsFullScreen })
+    }
+
+    /// 화면을 돌리면 장면의 모양이 바뀌어서, 짚어 둔 초점이 다른 곳을 가리키게 된다.
+    @Test func turningTheSceneClearsTheFocusMark() async {
+        await model.activate()
+        model.focus(at: CGPoint(x: 0.2, y: 0.3), devicePoint: .zero, locked: true)
+        engine.sink.yield(.previewTurned(isLandscape: true))
+        #expect(await waitUntil { model.isPreviewLandscape && model.focus == nil })
+        #expect(engine.focusRequests == 2)
+        // 방향이 그대로면 초점도 그대로 둔다.
+        model.focus(at: CGPoint(x: 0.2, y: 0.3), devicePoint: .zero, locked: false)
+        engine.sink.yield(.previewTurned(isLandscape: true))
+        engine.sink.yield(.zoomChanged(3))
+        #expect(await waitUntil { model.zoom == 3 })
+        #expect(model.focus != nil)
     }
 
     @Test func mirrorsOnlyFrontCameraWhenAsked() async {

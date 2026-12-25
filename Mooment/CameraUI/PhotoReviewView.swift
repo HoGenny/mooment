@@ -87,6 +87,7 @@ private struct ZoomableImage: UIViewRepresentable {
 
     final class ZoomingScrollView: UIScrollView, UIScrollViewDelegate {
         let imageView = UIImageView()
+        private var fittedSize = CGSize.zero
 
         init() {
             super.init(frame: .zero)
@@ -107,6 +108,11 @@ private struct ZoomableImage: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            // 화면을 돌리거나 접으면 확대를 풀고 새 크기에 맞춘다. 그대로 두면 사진이 옛 크기로 남는다.
+            if fittedSize != bounds.size {
+                fittedSize = bounds.size
+                zoomScale = 1
+            }
             if zoomScale == 1 { imageView.frame = bounds; contentSize = bounds.size }
         }
 

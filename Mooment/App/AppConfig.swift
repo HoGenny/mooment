@@ -10,8 +10,8 @@ enum AppConfig {
     static let shotsPerAd = 20
     /// 광고를 불러오지 못할 때 하루 한 번 주는 장수. 급한 순간에 앱이 막히지 않게 한다.
     static let graceShots = 20
-    /// 남은 장수가 이 값 이하가 되면 광고를 미리 불러온다.
-    static let adPreloadThreshold = 5
+    /// 남은 장수가 이 값 이하가 되면 강조색으로 알린다.
+    static let lowQuotaThreshold = 5
     /// 앱 안에서 다시 보려고 남겨 두는 사본의 최대 크기(바이트). 원본은 사진 앱에 있다.
     static let reviewStorageLimit = 300 * 1024 * 1024
 
@@ -29,11 +29,13 @@ enum AppConfig {
 
     static let privacyURL = supportURL.appending(path: "privacy/")
 
-    /// 일본 특정상거래법에 따른 판매자 표기. 일본어로 쓸 때만 있다.
-    static let sellerInfoURL = sellerInfoURL(language: Bundle.main.preferredLocalizations.first)
+    /// 일본 특정상거래법에 따른 판매자 표기. 일본어로 쓰거나 일본에서 쓰는 사람에게 보여 준다.
+    static let sellerInfoURL = sellerInfoURL(
+        language: Bundle.main.preferredLocalizations.first, region: Locale.current.region?.identifier
+    )
 
-    static func sellerInfoURL(language: String?) -> URL? {
-        language == "ja" ? supportURL(language: language).appending(path: "tokushoho/") : nil
+    static func sellerInfoURL(language: String?, region: String?) -> URL? {
+        language == "ja" || region == "JP" ? supportURL(language: "ja").appending(path: "tokushoho/") : nil
     }
 
     /// AdMob에 등록한 보상형 광고 단위. 앱 ID는 Config/Info.plist의 GADApplicationIdentifier에 있다.

@@ -26,6 +26,6 @@ struct CaptureControl: ControlWidget {
             ControlWidgetButton(action: CaptureIntent()) { Label("바로 찍기", systemImage: "camera.fill") }
         }
         .displayName("바로 찍기")
-        .description("잠금화면에서 소리 없이 찍는 카메라를 열어요.")
+        .description("잠금을 풀지 않고 소리 없이 찍어요. Pro 기능이에요.")
     }
 }

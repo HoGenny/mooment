@@ -321,7 +321,8 @@ struct OptionChoices: View {
                         if let symbol = item.symbol {
                             Image(systemName: symbol).font(.system(size: 20))
                         } else {
-                            Text(item.id).font(.system(size: 15, weight: .medium)).fixedSize()
+                            Text(item.id).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                                .padding(.horizontal, 5)
                         }
                     }
                     .foregroundStyle(item.isSelected ? Color.brand : .white)

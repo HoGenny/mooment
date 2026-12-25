@@ -1,10 +1,15 @@
 import Foundation
 import Observation
 import StoreKit
+import os
 
 @MainActor @Observable
 final class Store {
-    enum Outcome { case purchased, pending, cancelled, failed }
+    enum Outcome {
+        case purchased, pending, cancelled, failed
+        /// 상품 정보를 받지 못해서 결제 창을 띄우지 못했다.
+        case unavailable
+    }
     enum RestoreOutcome { case restored, nothingFound, cancelled, failed }
 
     private(set) var product: Product?
@@ -14,12 +19,20 @@ final class Store {
     @ObservationIgnored private let defaults: UserDefaults
     /// 로그인 창이 뜰 수 있어서 테스트에서는 바꿔 끼운다.
     @ObservationIgnored private let sync: @Sendable () async throws -> Void
+    /// 연결이 끊긴 상황을 테스트할 때 바꿔 끼운다.
+    @ObservationIgnored private let fetch: @Sendable () async throws -> Product?
     @ObservationIgnored private var updates: Task<Void, Never>?
     private static let key = "isAdFree"
+    private static let log = Logger(subsystem: "com.mooment.app", category: "store")
 
-    init(defaults: UserDefaults = .standard, sync: @escaping @Sendable () async throws -> Void = { try await AppStore.sync() }) {
+    init(
+        defaults: UserDefaults = .standard,
+        sync: @escaping @Sendable () async throws -> Void = { try await AppStore.sync() },
+        fetch: @escaping @Sendable () async throws -> Product? = Store.fetchProduct
+    ) {
         self.defaults = defaults
         self.sync = sync
+        self.fetch = fetch
         // 오프라인으로 켜도 구매한 사람에게 광고가 보이지 않도록 마지막 상태로 시작한다.
         isPro = defaults.bool(forKey: Self.key)
     }
@@ -28,7 +41,12 @@ final class Store {
     init(isPro: Bool) {
         defaults = .standard
         sync = {}
+        fetch = { nil }
         self.isPro = isPro
+    }
+
+    nonisolated static func fetchProduct() async throws -> Product? {
+        try await Product.products(for: [AppConfig.removeAdsProductID]).first
     }
 
     func start() async {
@@ -46,7 +64,12 @@ final class Store {
 
     func loadProduct() async {
         guard product == nil else { return }
-        product = try? await Product.products(for: [AppConfig.removeAdsProductID]).first
+        do {
+            product = try await fetch()
+            if product == nil { Self.log.error("App Store에 등록된 상품이 없음") }
+        } catch {
+            Self.log.error("상품 정보를 불러오지 못함: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     func purchase() async -> Outcome {
@@ -54,7 +77,7 @@ final class Store {
         isWorking = true
         defer { isWorking = false }
         await loadProduct()
-        guard let product else { return .failed }
+        guard let product else { return .unavailable }
         do {
             switch try await product.purchase() {
             case .success(.verified(let transaction)):

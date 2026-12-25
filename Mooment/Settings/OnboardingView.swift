@@ -13,7 +13,9 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, 28)
         .padding(.bottom, 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        // 넓은 화면에서 글과 버튼이 길게 늘어나면 읽기 어렵다.
+        .frame(maxWidth: 520, maxHeight: 820)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black)
     }
 
@@ -54,6 +56,8 @@ struct OnboardingView: View {
                 Text(title).font(.headline)
                 Text(detail).font(.subheadline).foregroundStyle(.secondary)
             }
+            // 자리가 빠듯하면 SwiftUI가 뒷줄을 잘라 버린다. 동의할 내용은 끝까지 보여야 한다.
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

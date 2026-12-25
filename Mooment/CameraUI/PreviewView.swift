@@ -4,6 +4,9 @@ import SwiftUI
 /// 카메라 미리보기와 그 위의 터치. 화면 좌표를 센서 좌표로 바꾸는 일은 미리보기 레이어만 할 수 있다.
 struct PreviewView: UIViewRepresentable {
     let source: PreviewSource
+    /// 화면에 붙었을 때. 그 뒤에야 미리보기를 바로 세우는 각도를 잴 수 있다.
+    let onAttach: (AVCaptureVideoPreviewLayer) -> Void
+    /// `view`는 미리보기 안의 위치(0...1).
     let onTap: (_ view: CGPoint, _ device: CGPoint) -> Void
     let onLongPress: (_ view: CGPoint, _ device: CGPoint) -> Void
     let onPinch: (_ scale: CGFloat, _ began: Bool) -> Void
@@ -16,15 +19,16 @@ struct PreviewView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PreviewUIView {
         let view = PreviewUIView()
-        switch source {
-        case .session(let session): view.previewLayer.session = session
-        case .image(let image): view.show(image)
-        }
+        view.onAttach = { [coordinator = context.coordinator] in coordinator.parent.onAttach($0) }
+        if case .session(let session) = source { view.previewLayer.session = session }
         context.coordinator.attach(to: view)
         return view
     }
 
-    func updateUIView(_ view: PreviewUIView, context: Context) { context.coordinator.parent = self }
+    func updateUIView(_ view: PreviewUIView, context: Context) {
+        context.coordinator.parent = self
+        if case .image(let image) = source { view.show(image) }
+    }
 
     @MainActor
     final class Coordinator: NSObject {
@@ -45,13 +49,13 @@ struct PreviewView: UIViewRepresentable {
         @objc private func tap(_ gesture: UITapGestureRecognizer) {
             guard let view = gesture.view as? PreviewUIView else { return }
             let point = gesture.location(in: view)
-            parent.onTap(point, view.devicePoint(for: point))
+            parent.onTap(view.unitPoint(for: point), view.devicePoint(for: point))
         }
 
         @objc private func press(_ gesture: UILongPressGestureRecognizer) {
             guard gesture.state == .began, let view = gesture.view as? PreviewUIView else { return }
             let point = gesture.location(in: view)
-            parent.onLongPress(point, view.devicePoint(for: point))
+            parent.onLongPress(view.unitPoint(for: point), view.devicePoint(for: point))
         }
 
         @objc private func pinch(_ gesture: UIPinchGestureRecognizer) {
@@ -80,6 +84,7 @@ struct PreviewView: UIViewRepresentable {
 final class PreviewUIView: UIView {
     override static var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    var onAttach: ((AVCaptureVideoPreviewLayer) -> Void)?
     private var imageView: UIImageView?
 
     override init(frame: CGRect) {
@@ -91,7 +96,16 @@ final class PreviewUIView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { onAttach?(previewLayer) }
+    }
+
     func show(_ image: UIImage) {
+        guard imageView == nil else {
+            if imageView?.image !== image { imageView?.image = image }
+            return
+        }
         let view = UIImageView(image: image)
         view.contentMode = .scaleAspectFill
         view.frame = bounds
@@ -100,10 +114,12 @@ final class PreviewUIView: UIView {
         imageView = view
     }
 
+    func unitPoint(for point: CGPoint) -> CGPoint {
+        CGPoint(x: point.x / max(bounds.width, 1), y: point.y / max(bounds.height, 1))
+    }
+
     func devicePoint(for point: CGPoint) -> CGPoint {
-        guard imageView == nil else {
-            return CGPoint(x: point.x / max(bounds.width, 1), y: point.y / max(bounds.height, 1))
-        }
+        guard imageView == nil else { return unitPoint(for: point) }
         return previewLayer.captureDevicePointConverted(fromLayerPoint: point)
     }
 }

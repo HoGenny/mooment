@@ -7,25 +7,47 @@ import UIKit
 final class SimulatedCameraEngine: CameraEngine, @unchecked Sendable {
     let events: AsyncStream<CameraEvent>
     private let sink: AsyncStream<CameraEvent>.Continuation
-    private let scene: UIImage
+    private let scenes: (portrait: UIImage, landscape: UIImage)
     private let sceneHistogram: [Float]
+    private let isLandscape = Mutex(false)
+    @MainActor private var windowObservation: NSKeyValueObservation?
     /// 뒤쪽 렌즈가 하나인 기종. 실제처럼 1×와 2×만 있고 매크로와 렌즈 선택이 없다.
     private let hasSingleLens: Bool
 
-    /// iPhone Air, 17e, 16e. 나머지 시뮬레이터는 모든 기능을 볼 수 있게 렌즈가 셋인 기종처럼 동작한다.
+    /// iPhone Air, 17e, 16e와 아이패드. 나머지 시뮬레이터는 모든 기능을 볼 수 있게 렌즈가 셋인 기종처럼 동작한다.
     private static let singleLensModels = ["iPhone18,4", "iPhone18,5", "iPhone17,5"]
-    static let isSingleLensDevice = singleLensModels.contains(
-        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? ""
-    )
+    static let isSingleLensDevice: Bool = {
+        let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? ""
+        return singleLensModels.contains(model) || model.hasPrefix("iPad")
+    }()
+    private var scene: UIImage { isLandscape.withLock { $0 } ? scenes.landscape : scenes.portrait }
 
     @MainActor init(hasSingleLens: Bool = SimulatedCameraEngine.isSingleLensDevice) {
         self.hasSingleLens = hasSingleLens
         (events, sink) = AsyncStream.makeStream()
-        scene = Self.drawScene()
-        sceneHistogram = Self.histogram(of: scene)
+        scenes = (Self.drawScene(CGSize(width: 1512, height: 2016)), Self.drawScene(CGSize(width: 2016, height: 1512)))
+        sceneHistogram = Self.histogram(of: scenes.portrait)
     }
 
     @MainActor var preview: PreviewSource { .image(scene) }
+
+    /// 실제 카메라처럼 기기를 돌리면 장면도 가로나 세로가 된다.
+    @MainActor func attach(_ preview: AVCaptureVideoPreviewLayer) {
+        guard let window = (preview.delegate as? UIView)?.window?.windowScene else { return }
+        windowObservation = window.observe(\.effectiveGeometry, options: [.initial, .new]) { [weak self] window, _ in
+            MainActor.assumeIsolated { self?.follow(window) }
+        }
+    }
+
+    @MainActor private func follow(_ window: UIWindowScene) {
+        let isWide = window.effectiveGeometry.interfaceOrientation.isLandscape
+        // 아이폰 Duo는 카메라가 있는 반쪽이 접었을 때 바로 선다. 펼치면 창은 가로여도 장면은 세로다.
+        let isUnfolded = window.traitCollection.userInterfaceIdiom == .phone
+            && min(window.coordinateSpace.bounds.width, window.coordinateSpace.bounds.height) > 600
+        let next = isUnfolded ? !isWide : isWide && window.traitCollection.userInterfaceIdiom == .pad
+        isLandscape.withLock { $0 = next }
+        sink.yield(.previewTurned(isLandscape: next))
+    }
 
     private let wantsRecordingToStop = Mutex(false)
     private let state = Mutex((controls: ManualControls(), zoom: CGFloat(1), isMacro: false))
@@ -71,7 +93,9 @@ final class SimulatedCameraEngine: CameraEngine, @unchecked Sendable {
 
     /// 멈춘 풍경으로 된 영상을 녹화한 시간만큼 만든다.
     private func writeMovie(to url: URL, length: TimeInterval) async throws {
-        let width = 720, height = 1280
+        let scene = scene
+        let isWide = scene.size.width > scene.size.height
+        let width = isWide ? 1280 : 720, height = isWide ? 720 : 1280
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
@@ -87,7 +111,7 @@ final class SimulatedCameraEngine: CameraEngine, @unchecked Sendable {
             data: CVPixelBufferGetBaseAddress(buffer), width: width, height: height, bitsPerComponent: 8,
             bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        )?.draw(image, in: CGRect(x: -120, y: 0, width: 960, height: 1280))
+        )?.draw(image, in: isWide ? CGRect(x: 0, y: -120, width: 1280, height: 960) : CGRect(x: -120, y: 0, width: 960, height: 1280))
         CVPixelBufferUnlockBaseAddress(buffer, [])
 
         writer.startSession(atSourceTime: .zero)
@@ -161,8 +185,8 @@ final class SimulatedCameraEngine: CameraEngine, @unchecked Sendable {
         )
     }
 
-    @MainActor private static func drawScene() -> UIImage {
-        let size = CGSize(width: 1512, height: 2016)
+    @MainActor private static func drawScene(_ size: CGSize) -> UIImage {
+        let y = size.height / 2016
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
@@ -175,26 +199,26 @@ final class SimulatedCameraEngine: CameraEngine, @unchecked Sendable {
                 cg.restoreGState()
             }
             gradient([UIColor(red: 0.18, green: 0.30, blue: 0.52, alpha: 1), UIColor(red: 0.98, green: 0.72, blue: 0.52, alpha: 1)],
-                     in: CGRect(x: 0, y: 0, width: size.width, height: 1300))
+                     in: CGRect(x: 0, y: 0, width: size.width, height: 1300 * y))
             UIColor(red: 1, green: 0.93, blue: 0.78, alpha: 1).setFill()
-            cg.fillEllipse(in: CGRect(x: 940, y: 820, width: 220, height: 220))
+            cg.fillEllipse(in: CGRect(x: size.width * 0.62, y: 820 * y, width: 220, height: 220))
             let ridges: [(CGFloat, UIColor)] = [
                 (1060, UIColor(red: 0.42, green: 0.42, blue: 0.58, alpha: 1)),
                 (1180, UIColor(red: 0.25, green: 0.29, blue: 0.44, alpha: 1)),
             ]
             for (index, ridge) in ridges.enumerated() {
                 let path = UIBezierPath()
-                path.move(to: CGPoint(x: 0, y: 1400))
+                path.move(to: CGPoint(x: 0, y: 1400 * y))
                 for x in stride(from: CGFloat(0), through: size.width, by: 12) {
-                    let y = ridge.0 + sin(x / 170 + CGFloat(index) * 2) * 70 + sin(x / 61) * 18
-                    path.addLine(to: CGPoint(x: x, y: y))
+                    let top = ridge.0 + sin(x / 170 + CGFloat(index) * 2) * 70 + sin(x / 61) * 18
+                    path.addLine(to: CGPoint(x: x, y: top * y))
                 }
-                path.addLine(to: CGPoint(x: size.width, y: 1400))
+                path.addLine(to: CGPoint(x: size.width, y: 1400 * y))
                 ridge.1.setFill()
                 path.fill()
             }
             gradient([UIColor(red: 0.55, green: 0.47, blue: 0.52, alpha: 1), UIColor(red: 0.10, green: 0.16, blue: 0.27, alpha: 1)],
-                     in: CGRect(x: 0, y: 1300, width: size.width, height: 716))
+                     in: CGRect(x: 0, y: 1300 * y, width: size.width, height: 716 * y))
         }
     }
 }

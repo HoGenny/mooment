@@ -16,6 +16,7 @@ struct CapturedItem: Identifiable, Equatable {
 /// 초점 표시. `point`는 뷰파인더 안의 위치.
 struct FocusMark: Equatable {
     let id = UUID()
+    /// 미리보기 안의 위치(0...1). 창의 크기가 바뀌어도 같은 곳을 가리킨다.
     let point: CGPoint
     let isLocked: Bool
     var bias: Float = 0
@@ -26,7 +27,7 @@ final class CameraModel {
     enum Status { case starting, running, unauthorized, interrupted, unavailable }
 
     enum Notice: Identifiable {
-        case photosDenied, saveFailed, keptUnsaved, captureFailed, recordingFailed, microphoneDenied
+        case photosDenied, saveFailed, keptUnsaved, captureFailed, recordingFailed, microphoneDenied, lockScreenNeedsPhotos
         var id: Self { self }
     }
 
@@ -55,6 +56,10 @@ final class CameraModel {
     private(set) var captureCount = 0
     private(set) var isScreenFlashing = false
     private(set) var iconRotation = 0.0
+    /// 화면에 보이는 장면이 가로로 긴지. 아이패드를 눕히면 가로가 된다.
+    private(set) var isPreviewLandscape = false
+    /// 다른 앱과 화면을 나눠 쓰는 동안에는 시스템이 카메라를 멈춘다. 전체 화면으로 열라고 알려야 한다.
+    private(set) var needsFullScreen = false
     /// 이번에 앱을 켜고 찍은 것. 최신이 앞에 오고, 사본이 너무 커지면 오래된 것부터 빠진다.
     private(set) var items: [CapturedItem] = []
     private(set) var isShowingAd = false
@@ -146,6 +151,7 @@ final class CameraModel {
     }
 
     var preview: PreviewSource { engine.preview }
+    func attachPreview(_ layer: AVCaptureVideoPreviewLayer) { engine.attach(layer) }
     var canShoot: Bool { store.isPro || quota.remaining > 0 }
     var stampsDate: Bool { settings.stampsDate && store.isPro }
     var isRecordingAudio: Bool { settings.recordsAudio && canUseMicrophone }
@@ -165,7 +171,6 @@ final class CameraModel {
         // 광고나 찍은 사진을 보다가 다른 앱에 다녀온 경우. 그 화면이 닫히면 resumePreview()가 카메라를 켠다.
         guard !isShowingAd, !isReviewing else { return }
         await startEngine()
-        preloadAdIfNeeded()
     }
 
     func deactivate() {
@@ -260,10 +265,12 @@ final class CameraModel {
 
     private func handle(_ event: CameraEvent) {
         switch event {
-        case .interrupted:
+        case .interrupted(let needsFullScreen):
             cancelPendingShots()
+            self.needsFullScreen = needsFullScreen
             status = .interrupted
         case .resumed:
+            needsFullScreen = false
             guard isActive, !isReviewing, !isShowingAd else { return }
             // 켜기에 실패했다가 카메라가 스스로 살아났으면 렌즈 정보부터 다시 받는다.
             if lens == nil { Task { await startEngine() } } else { status = .running }
@@ -279,6 +286,15 @@ final class CameraModel {
             focus?.bias = 0
         case .focusReset: focus = nil
         case .rotated(let degrees): iconRotation = degrees
+        case .previewTurned(let isLandscape):
+            // 거꾸로 돌렸을 때는 짚은 물체가 화면의 같은 자리에 있어서 그대로 둔다.
+            guard isPreviewLandscape != isLandscape else { return }
+            isPreviewLandscape = isLandscape
+            // 장면의 모양이 바뀌면 짚어 둔 자리가 달라진다. 처음 상태로 되돌린다.
+            if focus != nil {
+                focus = nil
+                engine.focus(at: CGPoint(x: 0.5, y: 0.5), locked: false)
+            }
         }
     }
 
@@ -443,10 +459,24 @@ final class CameraModel {
         notice = nil
     }
 
+    /// 잠긴 화면에서는 권한을 새로 물을 수 없다. 잠금화면에서 찍을 수 있는 사람에게는 앱에서 미리 묻는다.
+    /// - Returns: 이미 거절해서 설정 앱에서만 바꿀 수 있으면 `false`.
+    @discardableResult
+    func prepareForLockScreen() async -> Bool {
+        guard store.isPro else { return true }
+        return await library.requestAccess() != .denied
+    }
+
+    /// 사진 권한이 없어서 잠금화면에서 넘어온 사람에게, 다음에는 잠긴 채로 찍을 수 있게 여기서 묻는다.
+    func openedFromLockScreen() async {
+        if await !prepareForLockScreen() { notice = .lockScreenNeedsPhotos }
+    }
+
     func presentPaywall(_ reason: PaywallReason) {
         cancelPendingShots()
         paywallReason = reason
         isPaywallPresented = true
+        // 광고를 볼 수 있는 화면을 열었을 때만 광고 서비스에 연결한다.
         if reason == .quota, !store.isPro { ads.preload() }
     }
 
@@ -478,14 +508,18 @@ final class CameraModel {
         } catch {
             handleFailure(error, item: item, isMetered: isMetered, cameraNotice: .captureFailed)
         }
-        preloadAdIfNeeded()
     }
 
     private func handleFailure(_ error: any Error, item: CapturedItem?, isMetered: Bool, cameraNotice: Notice) {
         if isMetered { quota.refund() }
         switch error {
         case SaveError.denied:
-            if let item { discard(item) }
+            // 잠금화면에서는 다시 찍을 기회가 없다. 남겨 두면 앱이 권한을 받은 뒤에 저장한다.
+            if let index = items.firstIndex(where: { $0.id == item?.id }), unsavedFolder != nil {
+                items[index].isSaved = false
+            } else if let item {
+                discard(item)
+            }
             notice = .photosDenied
         case is CameraError: notice = cameraNotice
         default:
@@ -599,7 +633,6 @@ final class CameraModel {
         inFlight -= 1
         trimItems()
         endBackgroundTimeIfIdle()
-        preloadAdIfNeeded()
     }
 
     private func keep(_ result: Result<RecordedClip, any Error>, isMetered: Bool) async {
@@ -658,10 +691,6 @@ final class CameraModel {
     private func endBackgroundTimeIfIdle() { if !isRecording, inFlight == 0 { host.endSaving() } }
 
     // MARK: 광고
-
-    private func preloadAdIfNeeded() {
-        if !store.isPro, quota.remaining <= AppConfig.adPreloadThreshold { ads.preload() }
-    }
 
     enum AdOutcome { case rewarded, closedEarly, grace, unavailable }
 

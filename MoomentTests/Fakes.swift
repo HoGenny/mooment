@@ -1,4 +1,4 @@
-import Foundation
+import AVFoundation
 import UIKit
 import UniformTypeIdentifiers
 @testable import Mooment
@@ -14,6 +14,9 @@ func waitUntil(_ condition: () async -> Bool) async -> Bool {
 }
 
 func freshDefaults() -> UserDefaults { MemoryDefaults() }
+
+/// 모델은 시작할 때 사본 폴더를 비운다. 동시에 도는 테스트가 서로의 파일을 지우지 않게 폴더를 따로 쓴다.
+func freshFolder() -> URL { .temporaryDirectory.appending(path: UUID().uuidString) }
 
 /// 파일로 남기지 않는 저장소. 테스트마다 파일을 만들면 여러 번 돌린 시뮬레이터가 어느 앱의 설정도 저장하지 못하게 된다.
 private final class MemoryDefaults: UserDefaults, @unchecked Sendable {
@@ -63,6 +66,7 @@ final class FakeEngine: CameraEngine, @unchecked Sendable {
     init() { (events, sink) = AsyncStream.makeStream() }
 
     @MainActor var preview: PreviewSource { .image(UIImage()) }
+    @MainActor func attach(_ preview: AVCaptureVideoPreviewLayer) {}
 
     func start(_ configuration: CameraConfiguration) async throws -> LensInfo {
         if let startDelay { try? await Task.sleep(for: startDelay) }
@@ -123,6 +127,7 @@ actor FakeLibrary: PhotoSaving {
     private var held: [CheckedContinuation<Void, Never>] = []
     private(set) var saved: [UTType] = []
     private(set) var savedVideos: [URL] = []
+    private(set) var accessRequests = 0
     func fail(with error: (any Error)?) { self.error = error }
     func set(_ access: LibraryAccess) { self.access = access }
     /// `release()`를 부를 때까지 권한 확인과 저장이 끝나지 않는다.
@@ -135,6 +140,7 @@ actor FakeLibrary: PhotoSaving {
     var isWaiting: Bool { !held.isEmpty }
 
     func requestAccess() async -> LibraryAccess {
+        accessRequests += 1
         if isHeld { await withCheckedContinuation { held.append($0) } }
         return access
     }

@@ -51,9 +51,8 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
     private var hasFailedToRestart = false
     /// 지금 쓰는 카메라로 찍은 결과를 바로 세우는 각도.
     private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
-    /// 아이콘을 바로 세우는 각도. 앞쪽 센서는 기종마다 놓인 방향이 달라서(iPhone Air는 세로) 언제나 뒤쪽 카메라로 잰다.
-    private var iconCoordinator: AVCaptureDevice.RotationCoordinator?
-    private var iconObservation: NSKeyValueObservation?
+    /// 아이콘을 바로 세우는 각도는 언제나 뒤쪽 카메라로 잰다. 앞쪽 센서는 기종마다 놓인 방향이 다르다(iPhone Air는 세로).
+    private lazy var backCamera = Self.device(at: .back)
     private var lensObservation: NSKeyValueObservation?
     private var heatObservation: NSKeyValueObservation?
     private var subjectObserver: (any NSObjectProtocol)?
@@ -65,13 +64,19 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
     private var frameCount = 0
     private let imageContext = CIContext(options: [.cacheIntermediates: false])
 
+    private let previewRotation: PreviewRotation
+
     override init() {
-        (events, eventSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(16))
+        let (events, sink) = AsyncStream<CameraEvent>.makeStream(bufferingPolicy: .bufferingNewest(16))
+        self.events = events
+        eventSink = sink
+        previewRotation = PreviewRotation { sink.yield($0) }
         super.init()
         observeSession()
     }
 
     @MainActor var preview: PreviewSource { .session(session) }
+    @MainActor func attach(_ preview: AVCaptureVideoPreviewLayer) { previewRotation.follow(preview) }
 
     // MARK: 세션
 
@@ -109,9 +114,8 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
     private func configure(_ next: CameraConfiguration) throws -> AVCaptureDevice {
         if let camera, input != nil, current == next { return camera }
         session.beginConfiguration()
-        defer { session.commitConfiguration() }
+        defer { commitConfiguration() }
 
-        observeIconRotation()
         let isNewCamera = camera == nil || current?.position != next.position
         if isNewCamera {
             guard let device = Self.device(at: next.position == .back ? .back : .front) else { throw CameraError.noCamera }
@@ -135,16 +139,34 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         return camera
     }
 
+    /// 입력이 바뀌면 미리보기도 새로 이어진다. 새 카메라에 맞는 각도로 다시 세운다.
+    private func commitConfiguration() {
+        session.commitConfiguration()
+        // 메인에서는 각도를 재는 데만 쓴다. 기기 설정은 늘 sessionQueue에서 바꾼다.
+        nonisolated(unsafe) let device = input?.device
+        nonisolated(unsafe) let reference = backCamera ?? device
+        DispatchQueue.main.async { [previewRotation] in
+            if let device, let reference { previewRotation.follow(device, reference: reference) }
+        }
+    }
+
+    private var previewConnection: AVCaptureConnection? { session.connections.first { $0.videoPreviewLayer != nil } }
+
     private func attach(_ device: AVCaptureDevice) throws {
         guard input?.device != device else { return }
         let newInput = try AVCaptureDeviceInput(device: device)
         let previous = input
+        // 같은 쪽 렌즈끼리는 놓인 방향이 같다. 각도를 이어받으면 렌즈를 바꾸는 순간에 화면이 돌아가 보이지 않는다.
+        let angle = previous?.device.position == device.position ? previewConnection?.videoRotationAngle : nil
         if let previous { session.removeInput(previous) }
         guard session.canAddInput(newInput) else {
             if let previous, session.canAddInput(previous) { session.addInput(previous) }
             throw CameraError.noCamera
         }
         session.addInput(newInput)
+        if let angle, let previewConnection, previewConnection.isVideoRotationAngleSupported(angle) {
+            previewConnection.videoRotationAngle = angle
+        }
         session.automaticallyConfiguresCaptureDeviceForWideColor = false
         input = newInput
         rotationCoordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
@@ -170,7 +192,7 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
         }
         guard target != active else { return false }
         session.beginConfiguration()
-        defer { session.commitConfiguration() }
+        defer { commitConfiguration() }
         try attach(target)
         try applyFormat(to: target, for: current)
         // 새 렌즈는 초점과 노출을 처음부터 다시 맞춘다. 화면의 초점 표시도 지운다.
@@ -718,8 +740,10 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
 
     private func observeSession() {
         let center = NotificationCenter.default
-        center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
-            self?.eventSink.yield(.interrupted)
+        center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] note in
+            let reason = (note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int)
+                .flatMap(AVCaptureSession.InterruptionReason.init)
+            self?.eventSink.yield(.interrupted(needsFullScreen: reason == .videoDeviceNotAvailableWithMultipleForegroundApps))
         }
         center.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
             guard let self else { return }
@@ -741,7 +765,8 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
             session.startRunning()
             hasFailedToRestart = !session.isRunning
         }
-        eventSink.yield(session.isRunning ? .resumed : session.isInterrupted ? .interrupted : .failed)
+        // 다시 끊겼으면 위의 알림이 까닭까지 전했다. 여기서 또 알리면 그 까닭을 덮어쓴다.
+        if session.isRunning { eventSink.yield(.resumed) } else if !session.isInterrupted { eventSink.yield(.failed) }
     }
 
     private func observeSubjectArea(of device: AVCaptureDevice) {
@@ -752,17 +777,6 @@ final class CaptureSessionEngine: NSObject, CameraEngine, @unchecked Sendable {
             guard let self else { return }
             withDevice { [self] device in resetFocus(on: device) }
             eventSink.yield(.focusReset)
-        }
-    }
-
-    private func observeIconRotation() {
-        guard iconCoordinator == nil, let device = Self.device(at: .back) else { return }
-        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
-        iconCoordinator = coordinator
-        iconObservation = coordinator.observe(
-            \.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]
-        ) { [weak self] coordinator, _ in
-            self?.eventSink.yield(.rotated(degrees: 90 - Double(coordinator.videoRotationAngleForHorizonLevelCapture)))
         }
     }
 

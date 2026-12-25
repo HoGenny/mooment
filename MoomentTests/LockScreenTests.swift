@@ -111,6 +111,39 @@ struct LockScreenTests {
         #expect(model.items.first?.isSaved == false)
     }
 
+    /// 앱에서는 권한이 없어서 저장하지 못한 사진을 버리고 다시 찍게 한다. 잠금화면에서는 남겨 두고 앱이 나중에 저장한다.
+    @Test func keepsLockScreenCapturesWithoutPhotoAccess() async throws {
+        let unsaved = try folder()
+        let model = CameraModel(
+            engine: FakeEngine(), settings: AppSettings(defaults: freshDefaults()), quota: ShotQuota(defaults: freshDefaults()),
+            store: Store(isPro: true), ads: FakeAds(), library: library, host: FakeHost(),
+            reviewFolder: try folder(), unsavedFolder: unsaved, authorize: { _ in true }
+        )
+        await library.fail(with: SaveError.denied)
+        await model.capture()
+        #expect(files(in: unsaved).count == 1)
+        #expect(model.items.first?.isSaved == false)
+        #expect(model.notice == .photosDenied)
+    }
+
+    /// 잠긴 화면에서는 권한을 물을 수 없어서 앱이 미리 묻는다. 잠금화면에서 찍을 수 없는 사람에게는 묻지 않는다.
+    @Test func asksForPhotoAccessAheadOnlyForPro() async {
+        for isPro in [false, true] {
+            let library = FakeLibrary()
+            let model = CameraModel(
+                engine: FakeEngine(), settings: AppSettings(defaults: freshDefaults()), quota: ShotQuota(defaults: freshDefaults()),
+                store: Store(isPro: isPro), ads: FakeAds(), library: library, host: FakeHost(),
+                reviewFolder: freshFolder(), authorize: { _ in true }
+            )
+            await model.prepareForLockScreen()
+            #expect(await library.accessRequests == (isPro ? 1 : 0))
+            // 이미 거절했으면 다시 물을 수 없으므로 설정 앱을 열라고 알린다.
+            await library.set(.denied)
+            await model.openedFromLockScreen()
+            #expect(model.notice == (isPro ? .lockScreenNeedsPhotos : nil))
+        }
+    }
+
     @Test func appSavesWhatTheLockScreenCouldNot() async throws {
         let session = try folder(), nested = session.appending(path: "Unsaved")
         try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
@@ -131,7 +164,8 @@ struct LockScreenTests {
     @Test func openingFromTheLockScreenShowsTheCamera() async throws {
         let model = CameraModel(
             engine: FakeEngine(), settings: AppSettings(defaults: freshDefaults()), quota: ShotQuota(defaults: freshDefaults()),
-            store: Store(isPro: false), ads: FakeAds(), library: library, host: FakeHost(), authorize: { _ in true }
+            store: Store(isPro: false), ads: FakeAds(), library: library, host: FakeHost(),
+            reviewFolder: freshFolder(), authorize: { _ in true }
         )
         model.isSettingsPresented = true
         model.isReviewPresented = true

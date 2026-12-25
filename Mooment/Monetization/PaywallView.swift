@@ -18,6 +18,8 @@ struct PaywallView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(contentHeight)])
+        // 아이패드에서는 가운데 뜨는 창이다. 여기서도 내용만큼만 커진다.
+        .presentationSizing(.form.fitted(horizontal: false, vertical: true))
         .presentationDragIndicator(.visible)
         // 카메라 화면이 비치면 작은 글씨가 잘 보이지 않는다.
         .presentationBackground(Color(.secondarySystemBackground))
@@ -150,6 +152,7 @@ struct PaywallView: View {
         switch await store.purchase() {
         case .purchased: dismiss()
         case .pending: message = "결제 승인을 기다리고 있어요. 승인되면 자동으로 적용돼요."
+        case .unavailable: message = "지금은 구입 정보를 불러올 수 없어요. 잠시 뒤 다시 시도해 주세요."
         case .failed: message = "결제하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요."
         case .cancelled: message = nil
         }

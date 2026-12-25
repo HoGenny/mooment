@@ -75,7 +75,7 @@ struct VideoModeTests {
         return CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
             store: Store(defaults: defaults), ads: FakeAds(), library: library, host: FakeHost(),
-            authorize: { $0 == .audio ? microphone : true }
+            reviewFolder: freshFolder(), authorize: { $0 == .audio ? microphone : true }
         )
     }
 

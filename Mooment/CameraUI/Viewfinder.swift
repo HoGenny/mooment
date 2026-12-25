@@ -4,6 +4,8 @@ struct Viewfinder: View {
     @Environment(CameraModel.self) private var model
     /// 아래쪽에서 버튼이 미리보기를 덮는 높이. 날짜가 버튼에 가리지 않게 그 위에 보여 준다.
     var controlsInset: CGFloat = 0
+    /// 위쪽 아이콘과 글자가 미리보기를 덮는 높이. 덮지 않으면 0이다.
+    var topInset: CGFloat = 0
     let onSwipe: (Edge) -> Void
     @State private var pinchStart: CGFloat = 1
     @State private var biasStart: Float?
@@ -12,6 +14,7 @@ struct Viewfinder: View {
     var body: some View {
         PreviewView(
             source: model.preview,
+            onAttach: { model.attachPreview($0) },
             onTap: { model.focus(at: $0, devicePoint: $1, locked: false) },
             onLongPress: { model.focus(at: $0, devicePoint: $1, locked: true) },
             onPinch: { scale, began in
@@ -34,12 +37,12 @@ struct Viewfinder: View {
         .overlay { if model.settings.showsGrid { GridLines().allowsHitTesting(false) } }
         .overlay { if model.settings.showsLevel, model.status == .running { LevelView().rotationEffect(.degrees(model.iconRotation)).allowsHitTesting(false) } }
         .overlay { if model.stampsDate, model.mode == .photo { DateStampGuide(rotation: model.iconRotation, bottomInset: controlsInset).allowsHitTesting(false) } }
-        .overlay(alignment: .top) { if model.previewAspect == .sixteenNine { topShade } }
+        .overlay(alignment: .top) { if topInset > 0 { topShade } }
         .overlay(alignment: .topLeading) {
             if model.settings.showsHistogram, model.mode == .photo {
                 HistogramView()
                     .padding(.leading, 8.5)
-                    .padding(.top, model.previewAspect == .sixteenNine ? 56 : 8.5)
+                    .padding(.top, max(topInset, 8.5))
                     .allowsHitTesting(false)
             }
         }
@@ -49,7 +52,8 @@ struct Viewfinder: View {
         .overlay { if model.isReconfiguring { Rectangle().fill(.ultraThinMaterial).allowsHitTesting(false) } }
         .overlay {
             switch model.status {
-            case .interrupted: stopped("카메라가 잠시 멈췄어요", canRetry: false)
+            case .interrupted:
+                stopped(model.needsFullScreen ? "전체 화면으로 열면 다시 찍을 수 있어요" : "카메라가 잠시 멈췄어요", canRetry: false)
             case .unavailable: stopped("카메라를 켜지 못했어요", canRetry: true)
             default: EmptyView()
             }
@@ -63,7 +67,7 @@ struct Viewfinder: View {
         }
     }
 
-    /// 16:9에서는 위쪽 아이콘과 글자가 미리보기 위에 놓인다. 하늘이나 흰 벽을 찍을 때도 읽히게 맨 위만 어둡게 한다.
+    /// 위쪽 아이콘과 글자가 미리보기 위에 놓일 때, 하늘이나 흰 벽을 찍을 때도 읽히게 맨 위만 어둡게 한다.
     private var topShade: some View {
         LinearGradient(
             stops: [
@@ -72,14 +76,13 @@ struct Viewfinder: View {
             ],
             startPoint: .top, endPoint: .bottom
         )
-        .frame(height: 116)
+        .frame(height: topInset + 60)
         .allowsHitTesting(false)
     }
 
     @ViewBuilder private var focusMark: some View {
         if let mark = model.focus {
-            // 16:9에서는 위쪽 아이콘이 미리보기 위에 있어서 그 아래로 내린다.
-            FocusIndicator(mark: mark, labelTop: model.previewAspect == .sixteenNine ? 56 : 14)
+            FocusIndicator(mark: mark, labelTop: max(topInset, 14))
                 .id(mark.id).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
@@ -102,7 +105,7 @@ struct Viewfinder: View {
         ZStack {
             Rectangle().fill(.ultraThinMaterial)
             VStack(spacing: 14) {
-                Label(message, systemImage: "video.slash").font(.subheadline.weight(.medium))
+                Label(message, systemImage: "video.slash").font(.subheadline.weight(.medium)).padding(.horizontal, 20)
                 if canRetry {
                     Button("다시 시도") { Task { await model.activate() } }
                         .buttonStyle(.bordered)
@@ -167,7 +170,8 @@ private struct FocusIndicator: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let sunOnLeft = mark.point.x > proxy.size.width - 90
+            let point = CGPoint(x: mark.point.x * proxy.size.width, y: mark.point.y * proxy.size.height)
+            let sunOnLeft = point.x > proxy.size.width - 90
             ZStack {
                 RoundedRectangle(cornerRadius: 2).strokeBorder(Color.brand, lineWidth: 1).frame(width: side, height: side)
                 Image(systemName: "sun.max.fill")
@@ -177,7 +181,7 @@ private struct FocusIndicator: View {
             }
             .scaleEffect(isSettled ? 1 : 1.45)
             .opacity(isDimmed ? 0.5 : 1)
-            .position(mark.point)
+            .position(point)
 
             if mark.isLocked {
                 Text("AE/AF 고정")

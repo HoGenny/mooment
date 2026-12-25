@@ -17,29 +17,38 @@ struct CameraView: View {
         GeometryReader { proxy in
             let layout = CameraLayout(
                 size: proxy.size, insets: proxy.safeAreaInsets, aspect: model.previewAspect,
+                isLandscape: model.isPreviewLandscape, fold: proxy.fold,
                 panelHeight: openOption == nil ? nil : OptionTray.height
             )
             ZStack {
                 Color.black
                 if model.status == .unauthorized {
                     permissionMessage
+                        .frame(width: layout.message.width, height: layout.message.height)
+                        .position(x: layout.message.midX, y: layout.message.midY)
                 } else {
                     viewfinder(layout)
                 }
-                topRow.position(x: layout.size.width / 2, y: layout.topRow)
-                if model.status == .running {
-                    ZoomPicker().position(x: layout.size.width / 2, y: layout.zoomRow)
-                }
-                shutterRow.position(x: layout.size.width / 2, y: layout.shutterRow)
-                if openOption == nil, !model.isRecording {
-                    modeRow.position(x: layout.size.width / 2, y: layout.modeRow).transition(.opacity)
+                topRow(width: layout.topRowSpan.upperBound - layout.topRowSpan.lowerBound, isOverPreview: layout.previewTopInset > 0)
+                    .position(x: (layout.topRowSpan.lowerBound + layout.topRowSpan.upperBound) / 2, y: layout.topRow)
+                if model.status == .running { ZoomPicker().position(layout.zoom) }
+                // 화면을 접거나 펴도 누르고 있던 셔터가 끊기지 않게, 배치가 달라져도 같은 버튼을 쓴다.
+                shutterButton.scaleEffect(layout.column?.scale ?? 1).position(layout.shutter)
+                if !model.isRecording {
+                    Group {
+                        if let column = layout.column { sideButtons(column) } else { bottomButtons(layout) }
+                    }
+                    .transition(.opacity)
                 }
                 optionTray(layout)
                 if model.isScreenFlashing { Color.white }
             }
             .frame(width: layout.size.width, height: layout.size.height)
             // 이 뷰 바깥은 터치가 닿지 않는다. 화면 맨 위와 맨 아래의 버튼까지 덮도록 전체 크기에 붙인다.
-            .modifier(CaptureButtons(isEnabled: acceptsHardwareShutter, onPress: handleHardwareShutter))
+            // 카메라 권한이 없을 때도 받아 둔다. 버튼으로 연 앱에 이 연결이 없으면 시스템이 앱을 닫는다.
+            .modifier(CaptureButtons(
+                isEnabled: acceptsHardwareShutter || model.status == .unauthorized, onPress: handleHardwareShutter
+            ))
             .ignoresSafeArea()
         }
         .background(.black)
@@ -48,6 +57,7 @@ struct CameraView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .animation(.snappy(duration: 0.25), value: model.isRecording)
+        .animation(.snappy, value: model.macro)
         .onChange(of: model.isRecording) { _, isRecording in if isRecording { show(nil) } }
         .onChange(of: model.availableOptions) { _, available in
             if let openOption, !available.contains(openOption) { show(available.first) }
@@ -77,11 +87,11 @@ struct CameraView: View {
     }
 
     private func viewfinder(_ layout: CameraLayout) -> some View {
-        Viewfinder(controlsInset: max(0, layout.preview.maxY - (layout.shutterRow - 44)), onSwipe: handleSwipe)
+        Viewfinder(controlsInset: layout.previewBottomInset, topInset: layout.previewTopInset, onSwipe: handleSwipe)
             .overlay(alignment: .top) {
                 if showsCapturedBadge {
                     CapturedBadge()
-                        .padding(.top, model.previewAspect == .sixteenNine ? 56 : 14)
+                        .padding(.top, max(layout.previewTopInset, 14))
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
             }
@@ -138,8 +148,10 @@ struct CameraView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .padding(CameraLayout.floatingMargin)
+        .frame(width: layout.tray.width)
+        .padding(.bottom, layout.size.height - layout.tray.maxY)
         .frame(width: layout.size.width, height: layout.size.height, alignment: .bottom)
+        .offset(x: layout.tray.midX - layout.size.width / 2)
     }
 
     private func openSettings() {
@@ -149,11 +161,10 @@ struct CameraView: View {
 
     // MARK: 위쪽
 
-    /// 16:9에서는 위쪽 아이콘과 글자가 미리보기 위에 놓인다.
-    private var isOverPreview: Bool { model.previewAspect == .sixteenNine }
-
-    private var topRow: some View {
-        ZStack {
+    private func topRow(width: CGFloat, isOverPreview: Bool) -> some View {
+        // 아이패드에서 창을 좁히면 가운데 아이콘이 오른쪽의 남은 장수와 겹친다. 들어가는 만큼만 보여 준다.
+        let icons = model.topOptions.prefix(model.store.isPro ? .max : max(Int((width / 2 - 76) / 22), 3))
+        return ZStack {
             if model.isRecording {
                 RecordingTime(start: model.recordingStartedAt)
                 HStack(spacing: 0) {
@@ -171,17 +182,17 @@ struct CameraView: View {
                 .padding(.leading, 8).padding(.trailing, 18)
             } else {
                 HStack(spacing: 0) {
-                    ForEach(model.topOptions) { topIcon($0).transition(.scale(scale: 0.6).combined(with: .opacity)) }
+                    ForEach(icons) { topIcon($0).transition(.scale(scale: 0.6).combined(with: .opacity)) }
                 }
-                .animation(.snappy, value: model.topOptions)
+                .animation(.snappy, value: icons)
                 HStack {
                     Spacer()
-                    quotaLabel
+                    quotaLabel(isOverPreview: isOverPreview)
                 }
                 .padding(.trailing, 18)
             }
         }
-        .frame(height: 44)
+        .frame(width: width, height: 44)
     }
 
     private func topIcon(_ option: CameraOption) -> some View {
@@ -196,14 +207,14 @@ struct CameraView: View {
         .accessibilityValue(model.valueLabel(option))
     }
 
-    @ViewBuilder private var quotaLabel: some View {
+    @ViewBuilder private func quotaLabel(isOverPreview: Bool) -> some View {
         if !model.store.isPro {
             let remaining = model.quota.remaining
             Button { model.presentPaywall(.quota) } label: {
                 Text("\(remaining)장 남음")
                     .font(.system(size: 13, weight: .medium).monospacedDigit())
                     .contentTransition(.numericText(countsDown: true))
-                    .foregroundStyle(remaining > AppConfig.adPreloadThreshold ? Color.white.opacity(isOverPreview ? 1 : 0.6) : .brand)
+                    .foregroundStyle(remaining > AppConfig.lowQuotaThreshold ? Color.white.opacity(isOverPreview ? 1 : 0.6) : .brand)
                     .frame(minHeight: 44)
                     .contentShape(.rect)
             }
@@ -223,49 +234,76 @@ struct CameraView: View {
         if !Task.isCancelled { withAnimation { showsCapturedBadge = false } }
     }
 
-    // MARK: 아래쪽
+    // MARK: 버튼
 
-    private var shutterRow: some View {
-        ZStack {
-            ShutterButton(
-                mode: model.mode,
-                isStopping: model.countdown != nil || model.isRecording,
-                isEnabled: model.status == .running,
-                burstCount: model.burstCount,
-                rotation: model.iconRotation,
-                onPress: { $0 ? model.holdShutter() : model.endHold() },
-                onAccessibilityPress: { model.pressShutter() },
-                action: { model.releaseShutter() }
-            )
-            if !model.isRecording {
-                HStack {
-                    if model.macro != .unavailable {
-                        RoundControl(
-                            symbol: "camera.macro", label: "매크로",
-                            isOn: model.macro == .on, showsRing: model.macro == .on, rotation: model.iconRotation
-                        ) { model.toggleMacro() }
-                            .transition(.scale(scale: 0.7).combined(with: .opacity))
-                    }
-                    Spacer()
-                    let isOpen = openOption != nil
-                    RoundControl(symbol: isOpen ? "xmark" : nil, label: isOpen ? "옵션 닫기" : "촬영 옵션", action: toggleOptions)
-                }
-                .padding(.horizontal, CameraLayout.sideInset - CameraLayout.sideButton / 2)
-                .transition(.opacity)
-            }
-        }
-        .animation(.snappy, value: model.macro)
+    private var shutterButton: some View {
+        ShutterButton(
+            mode: model.mode,
+            isStopping: model.countdown != nil || model.isRecording,
+            isEnabled: model.status == .running,
+            burstCount: model.burstCount,
+            rotation: model.iconRotation,
+            onPress: { $0 ? model.holdShutter() : model.endHold() },
+            onAccessibilityPress: { model.pressShutter() },
+            action: { model.releaseShutter() }
+        )
     }
 
-    private var modeRow: some View {
-        HStack(spacing: 9) {
-            thumbnail
-            ModePicker(mode: model.mode, onSelect: selectMode).frame(maxWidth: .infinity)
-            RoundControl(symbol: "arrow.triangle.2.circlepath", label: "카메라 전환", rotation: model.iconRotation) {
-                Task { await model.flipCamera() }
-            }
+    /// 셔터 양옆과 맨 아래 줄. 옵션 창은 맨 아래 줄 자리에 열린다.
+    @ViewBuilder private func bottomButtons(_ layout: CameraLayout) -> some View {
+        let padding = CameraLayout.sideInset - CameraLayout.sideButton / 2
+        HStack {
+            macroButton
+            Spacer()
+            optionsButton
         }
-        .padding(.horizontal, CameraLayout.sideInset - CameraLayout.sideButton / 2)
+        .padding(.horizontal, padding)
+        .frame(width: layout.rowWidth)
+        .position(layout.shutter)
+        if openOption == nil {
+            HStack(spacing: 9) {
+                thumbnail
+                ModePicker(mode: model.mode, onSelect: selectMode).frame(maxWidth: .infinity)
+                flipButton
+            }
+            .padding(.horizontal, padding)
+            .frame(width: layout.rowWidth)
+            .position(x: layout.size.width / 2, y: layout.modeRow)
+            .transition(.opacity)
+        }
+    }
+
+    /// 넓은 화면에서 셔터 위아래로 놓는 한 줄.
+    @ViewBuilder private func sideButtons(_ column: CameraLayout.Column) -> some View {
+        Group {
+            macroButton.scaleEffect(column.scale).position(x: column.x, y: column.macro)
+            flipButton.scaleEffect(column.scale).position(x: column.x, y: column.flip)
+            optionsButton.scaleEffect(column.scale).position(x: column.x, y: column.options)
+            ModePicker(mode: model.mode, isVertical: true, onSelect: selectMode)
+                .scaleEffect(column.scale).position(x: column.x, y: column.mode)
+            thumbnail.scaleEffect(column.scale).position(x: column.x, y: column.thumbnail)
+        }
+    }
+
+    @ViewBuilder private var macroButton: some View {
+        if model.macro != .unavailable {
+            RoundControl(
+                symbol: "camera.macro", label: "매크로",
+                isOn: model.macro == .on, showsRing: model.macro == .on, rotation: model.iconRotation
+            ) { model.toggleMacro() }
+                .transition(.scale(scale: 0.7).combined(with: .opacity))
+        }
+    }
+
+    private var optionsButton: some View {
+        let isOpen = openOption != nil
+        return RoundControl(symbol: isOpen ? "xmark" : nil, label: isOpen ? "옵션 닫기" : "촬영 옵션", action: toggleOptions)
+    }
+
+    private var flipButton: some View {
+        RoundControl(symbol: "arrow.triangle.2.circlepath", label: "카메라 전환", rotation: model.iconRotation) {
+            Task { await model.flipCamera() }
+        }
     }
 
     private var thumbnail: some View {
@@ -306,6 +344,8 @@ struct CameraView: View {
         switch notice {
         case .photosDenied:
             settingsAlert("저장하지 못했어요", "설정에서 사진 추가를 허용해 주세요. 이번 촬영은 횟수에서 빠지지 않았어요.")
+        case .lockScreenNeedsPhotos:
+            settingsAlert("사진 저장을 허용해 주세요", "설정에서 사진 추가를 허용하면 잠금화면에서도 바로 찍을 수 있어요.")
         case .microphoneDenied:
             settingsAlert("소리를 녹음할 수 없어요", "설정에서 마이크를 허용해 주세요. 소리 없이 녹화할 수는 있어요.")
         case .saveFailed:
@@ -315,7 +355,7 @@ struct CameraView: View {
                 title: Text("사진 앱에 저장하지 못했어요"),
                 message: isLockedCamera
                     ? Text("저장 공간을 비우고 무먼트 앱을 열면 다시 저장해요.")
-                    : Text("저장 공간을 비우고 앱으로 돌아오면 다시 저장해요. 앱을 끄기 전까지는 왼쪽 아래의 작은 사진을 눌러 공유할 수도 있어요.")
+                    : Text("저장 공간을 비우고 앱으로 돌아오면 다시 저장해요. 앱을 끄기 전까지는 촬영 화면의 작은 사진을 눌러 공유할 수도 있어요.")
             )
         case .captureFailed:
             Alert(title: Text("사진을 찍지 못했어요"), message: Text("잠시 뒤 다시 찍어 주세요."))
@@ -346,9 +386,20 @@ struct CameraView: View {
     }
 
     private var acceptsHardwareShutter: Bool {
-        model.status == .running && !model.isPaywallPresented && !model.isSettingsPresented && !model.isReviewPresented && !model.isShowingAd
+        // 알림 센터 등이 화면을 가린 동안에는 찍지 않는다. 녹화를 멈추는 것은 된다.
+        (scenePhase == .active || model.isRecording)
+            && model.status == .running && !model.isPaywallPresented && !model.isSettingsPresented && !model.isReviewPresented && !model.isShowingAd
             // 녹화를 멈추는 것은 알림창이 떠 있어도 되어야 한다.
             && (model.notice == nil || model.isRecording)
+    }
+}
+
+private extension GeometryProxy {
+    /// 반쯤 접은 화면에서 접히는 선 둘레의 띠. 평평하게 펴져 있으면 `nil`이다.
+    var fold: CGRect? {
+        guard #available(iOS 27.1, *) else { return nil }
+        return reservedRegions(kind: .division).first(where: \.isActive)?.frame
+            .offsetBy(dx: safeAreaInsets.leading, dy: safeAreaInsets.top)
     }
 }
 

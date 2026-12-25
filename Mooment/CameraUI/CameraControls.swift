@@ -149,43 +149,54 @@ struct ZoomPicker: View {
     }
 }
 
-/// 비디오와 사진을 오가는 맨 아래 캡슐. 고른 모드로 표시가 옮겨 간다.
+/// 비디오와 사진을 오가는 캡슐. 고른 모드로 표시가 옮겨 간다.
 struct ModePicker: View {
     let mode: CaptureMode
+    /// 버튼이 옆에 있는 화면에서는 위아래로 놓는다.
+    var isVertical = false
     let onSelect: (CaptureMode) -> Void
     private let itemWidth: CGFloat = 56
-    private let height: CGFloat = 30
 
     var body: some View {
         let modes = CaptureMode.allCases
         let selected = modes.firstIndex(of: mode) ?? 0
-        HStack(spacing: 0) {
+        // 보이는 크기는 작아도 누르는 자리는 옆 버튼과 비슷한 높이로 둔다.
+        let itemHeight: CGFloat = isVertical ? 44 : CameraLayout.sideButton
+        let height: CGFloat = isVertical ? 38 : 30
+        let stack = isVertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        stack {
             ForEach(modes, id: \.self) { item in
                 Button { onSelect(item) } label: {
                     Text(item.label)
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(item == mode ? Color.brand : .white.opacity(0.75))
-                        // 보이는 크기는 작아도 누르는 자리는 옆 버튼과 같은 높이로 둔다.
-                        .frame(width: itemWidth, height: CameraLayout.sideButton)
+                        .frame(width: itemWidth, height: itemHeight)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(item == mode ? .isSelected : [])
             }
         }
-        .background(alignment: .leading) {
+        .background(alignment: .topLeading) {
             Capsule().fill(.white.opacity(0.13)).frame(width: itemWidth, height: height)
-                .offset(x: CGFloat(selected) * itemWidth)
+                .frame(height: itemHeight)
+                .offset(x: isVertical ? 0 : CGFloat(selected) * itemWidth, y: isVertical ? CGFloat(selected) * itemHeight : 0)
         }
         .background {
-            Color.clear.frame(width: itemWidth * CGFloat(modes.count) + 6, height: height + 6)
+            let count = CGFloat(modes.count)
+            Color.clear
+                .frame(
+                    width: itemWidth * (isVertical ? 1 : count) + 6,
+                    height: isVertical ? itemHeight * count : height + 6
+                )
                 .glass(in: .capsule, interactive: false)
         }
         .animation(.snappy(duration: 0.3), value: mode)
         // 함께 인식하게 두면 손을 뗄 때 처음 짚은 버튼도 눌린다.
         .highPriorityGesture(DragGesture(minimumDistance: 20).onEnded { value in
             // 표시를 끄는 방향에 있는 모드로 옮긴다.
-            let index = selected + (value.translation.width > 0 ? 1 : -1)
+            let distance = isVertical ? value.translation.height : value.translation.width
+            let index = selected + (distance > 0 ? 1 : -1)
             if modes.indices.contains(index) { onSelect(modes[index]) }
         })
     }

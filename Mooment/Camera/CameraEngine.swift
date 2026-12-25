@@ -83,7 +83,8 @@ struct StillFrame: @unchecked Sendable {
 enum MacroState: Sendable { case unavailable, on, off }
 
 enum CameraEvent: Sendable {
-    case interrupted
+    /// `needsFullScreen`이면 아이패드에서 다른 앱과 화면을 나눠 써서 멈춘 것이다.
+    case interrupted(needsFullScreen: Bool = false)
     case resumed
     case failed
     case recordingStarted
@@ -95,6 +96,8 @@ enum CameraEvent: Sendable {
     case focusReset
     /// 아이콘을 바로 세우기 위한 시계 방향 각도.
     case rotated(degrees: Double)
+    /// 화면에 보이는 장면이 가로로 긴지.
+    case previewTurned(isLandscape: Bool)
 }
 
 enum CameraError: Error { case noCamera, notRunning, encodingFailed, recordingFailed }
@@ -106,6 +109,8 @@ enum PreviewSource {
 
 protocol CameraEngine: AnyObject, Sendable {
     @MainActor var preview: PreviewSource { get }
+    /// 미리보기가 화면에 붙었을 때 부른다. 화면이 돌거나 접히면 장면을 바로 세운다.
+    @MainActor func attach(_ preview: AVCaptureVideoPreviewLayer)
     var events: AsyncStream<CameraEvent> { get }
 
     func start(_ configuration: CameraConfiguration) async throws -> LensInfo

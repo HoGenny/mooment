@@ -37,6 +37,15 @@ struct StoreTests {
         #expect(relaunched.isPro)
     }
 
+    /// 상품 정보를 받지 못한 것을 결제 실패라고 하면, 돈이 나갔는지 걱정하게 된다.
+    @Test func tellsMissingProductFromFailedPayment() async {
+        let offline = Store(defaults: freshDefaults(), fetch: { throw URLError(.notConnectedToInternet) })
+        #expect(await offline.purchase() == .unavailable)
+        let unregistered = Store(defaults: freshDefaults(), fetch: { nil })
+        #expect(await unregistered.purchase() == .unavailable)
+        #expect(!offline.isPro && !unregistered.isPro)
+    }
+
     /// 확인에 실패했는데 산 적이 없다고 하면 안 된다.
     @Test func restoreTellsFailureFromNoPurchase() async {
         let online = Store(defaults: freshDefaults(), sync: {})

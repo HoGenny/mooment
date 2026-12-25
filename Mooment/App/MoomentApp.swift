@@ -44,7 +44,10 @@ struct MoomentApp: App {
                     if phase == .active { Task { await LockedCaptures.retry(savingTo: PhotoLibrarySaver()) } }
                 }
                 .onChange(of: store.isPro) { syncWithLockScreen() }
+                // 아이패드에서 창을 이보다 작게 줄이면 셔터와 옵션이 들어갈 자리가 없다.
+                .frame(minWidth: 320, minHeight: 480)
         }
+        .windowResizability(.contentMinSize)
     }
 
     private func syncWithLockScreen() {
@@ -69,7 +72,7 @@ struct MoomentApp: App {
                     await UIApplication.shared.open(url)
                 }
             }
-        case .camera, nil: break
+        case .camera, nil: Task { await camera.openedFromLockScreen() }
         }
     }
 }
@@ -81,7 +84,8 @@ struct RootView: View {
         if settings.hasAcceptedNotice {
             CameraView().modifier(AppSheets())
         } else {
-            OnboardingView { settings.hasAcceptedNotice = true }
+            // 버튼으로 앱을 처음 열었을 때도 시스템이 닫지 않게 음량 버튼을 받아 둔다. 동의하기 전에는 찍지 않는다.
+            OnboardingView { settings.hasAcceptedNotice = true }.modifier(CaptureButtons { _ in })
         }
     }
 }

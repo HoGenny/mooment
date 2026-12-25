@@ -12,7 +12,7 @@ struct BurstTests {
         CameraModel(
             engine: engine, settings: settings, quota: ShotQuota(defaults: freshDefaults()),
             store: Store(isPro: isPro), ads: FakeAds(), library: library, host: FakeHost(),
-            reviewFolder: .temporaryDirectory.appending(path: UUID().uuidString), authorize: { _ in true }
+            reviewFolder: freshFolder(), authorize: { _ in true }
         )
     }
 
@@ -205,7 +205,7 @@ struct BurstTests {
         switch cover {
         case .review: model.pausePreview()
         case .alert: model.notice = .keptUnsaved
-        case .interruption: engine.sink.yield(.interrupted)
+        case .interruption: engine.sink.yield(.interrupted())
         case .background: model.deactivate()
         }
         #expect(await waitUntil { model.burstCount == nil })

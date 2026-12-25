@@ -55,6 +55,9 @@ final class GoogleRewardedAds: NSObject, RewardedAds {
         MobileAds.shared.isApplicationMuted = true
         // 추적 권한을 묻지 않으므로 맞춤 광고도 요청하지 않는다. 켜려면 권한 요청과 개인정보 처리방침을 함께 바꾼다.
         MobileAds.shared.requestConfiguration.publisherPrivacyPersonalizationState = .disabled
+        MobileAds.shared.requestConfiguration.setPublisherFirstPartyIDEnabled(false)
+        // 누구나 볼 수 있는 광고만 받는다.
+        MobileAds.shared.requestConfiguration.maxAdContentRating = .general
         MobileAds.shared.start()
     }
 
